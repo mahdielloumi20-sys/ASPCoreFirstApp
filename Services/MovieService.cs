@@ -1,14 +1,20 @@
 using ASPCoreFirstApp.Models;
 using ASPCoreFirstApp.Repositories;
 using Microsoft.EntityFrameworkCore;
+using ASPCoreFirstApp.Models.VM;
 
 namespace ASPCoreFirstApp.Services;
 
 public class MovieService : IMovieService
 {
     private readonly IMovieRepository _movies;
+    private readonly IGenericRepository<Genre> _genres;
 
-    public MovieService(IMovieRepository movies) => _movies = movies;
+    public MovieService(IMovieRepository movies, IGenericRepository<Genre> genres)
+    {
+        _movies = movies;
+        _genres = genres;
+    }
 
     public async Task<IReadOnlyList<Movie>> GetByGenreNameAsync(string genreName)
         => await _movies.Query()
@@ -67,5 +73,47 @@ public class MovieService : IMovieService
                   .Skip((page - 1) * pageSize)
                   .Take(pageSize)
                   .ToList();
+    }
+
+    public async Task<IReadOnlyList<MovieListItemVm>> GetMovieListAsync()
+    {
+        var query = _movies.Query()
+                           .OrderBy(m => m.Name)
+                           .Select(m => new MovieListItemVm
+                           {
+                               Name = m.Name,
+                               GenreName = m.Genre!.Name,
+                               IsAvailable = m.IsAvailable
+                           });
+
+        Console.WriteLine("=== SQL (n°5, Select) ===");
+        Console.WriteLine(query.ToQueryString());
+
+        return await query.ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<GenreMovieCountVm>> GetMovieCountByGenreAsync()
+    {
+        var countsQuery = _movies.Query()
+                                 .GroupBy(m => m.GenreId)
+                                 .Select(g => new { GenreId = g.Key, Count = g.Count() });
+
+        Console.WriteLine("=== SQL (n°6, GroupBy) ===");
+        Console.WriteLine(countsQuery.ToQueryString());
+
+        var counts = (await countsQuery.ToListAsync())
+                     .ToDictionary(c => c.GenreId, c => c.Count);
+
+        var genres = await _genres.GetAllAsync();
+
+        return genres
+            .Select(g => new GenreMovieCountVm
+            {
+                GenreName = g.Name,
+                MovieCount = counts.GetValueOrDefault(g.Id)
+            })
+            .OrderByDescending(x => x.MovieCount)
+            .ThenBy(x => x.GenreName)
+            .ToList();
     }
 }

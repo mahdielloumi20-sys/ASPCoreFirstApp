@@ -1,4 +1,5 @@
 using ASPCoreFirstApp.Models;
+using ASPCoreFirstApp.Models.VM;
 
 namespace ASPCoreFirstApp.Services;
 
@@ -16,6 +17,12 @@ public interface IMovieService
     // 4. Films disponibles d'un genre, avec tri et pagination
     Task<PaginatedList<Movie>> GetAvailableByGenreAsync(Guid genreId, string? sortOrder, int page, int pageSize);
 
-    // 5. ToList() placé trop tôt 
+    // ToList() placé trop tôt 
     Task<IReadOnlyList<Movie>> GetAvailableByGenreToListTooEarlyAsync(Guid genreId, int page, int pageSize);
+
+    // 5. Projection vers un ViewModel (sans exposer l'entité)
+    Task<IReadOnlyList<MovieListItemVm>> GetMovieListAsync();
+
+    // 6. Nombre de films par genre (genres vides inclus), du plus fourni au moins fourni
+    Task<IReadOnlyList<GenreMovieCountVm>> GetMovieCountByGenreAsync();
 }
