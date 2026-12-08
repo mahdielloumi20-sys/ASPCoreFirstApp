@@ -41,4 +41,6 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
 
     public void Remove(T entity)
         => _set.Remove(entity);
+    public IQueryable<T> Query()
+        => _set.AsNoTracking();
 }

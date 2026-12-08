@@ -17,6 +17,8 @@ builder.Services.AddDbContext<RentalDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection2")));
 builder.Services.AddScoped<IRentalService, RentalService>();
+builder.Services.AddScoped<IMovieService, MovieService>();
+
 
 // Les deux contextes exposés sous leur type de base, pour GenericRepository<T>
 builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
