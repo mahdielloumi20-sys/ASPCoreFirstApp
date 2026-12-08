@@ -1,0 +1,23 @@
+@model ASPCoreFirstApp.Models.Movie
+
+@{
+    ViewData["Title"] = "Louer un film";
+}
+
+<h1>Louer un film</h1>
+
+<h3>@Model.Name</h3>
+
+<form asp-action="Create" asp-route-movieId="@Model.Id" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label for="customerId" class="form-label">Client</label>
+        <select id="customerId" name="customerId" asp-items="ViewBag.Customers" class="form-select">
+            <option value="">-- Choisir un client --</option>
+        </select>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Louer</button>
+    <a asp-controller="Movie" asp-action="Index" class="btn btn-link">Retour à la liste</a>
+</form>

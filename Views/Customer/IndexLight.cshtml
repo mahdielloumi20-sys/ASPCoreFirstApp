@@ -1,0 +1,29 @@
+@model IEnumerable<ASPCoreFirstApp.Models.VM.CustomerListItemVm>
+
+@{
+    ViewData["Title"] = "Clients (Select)";
+}
+
+<h2>Clients (projection vers ViewModel)</h2>
+
+<table class="table">
+    <thead>
+        <tr>
+            <th>Nom</th>
+            <th>Email</th>
+            <th>Abonnement</th>
+            <th>Remise</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var c in Model)
+        {
+            <tr>
+                <td>@c.Name</td>
+                <td>@c.Email</td>
+                <td>@c.MembershipName</td>
+                <td>@c.DiscountPercent %</td>
+            </tr>
+        }
+    </tbody>
+</table>

@@ -1,0 +1,48 @@
+@model ASPCoreFirstApp.Models.VM.MovieReviewsViewModel
+
+@{
+    ViewData["Title"] = "Avis";
+}
+
+<h1>Avis : @Model.Movie.Name</h1>
+
+@if (TempData["Error"] is string error)
+{
+    <div class="text-danger mb-2">@error</div>
+}
+
+<h4>Ajouter un avis</h4>
+<form asp-action="Create" asp-route-movieId="@Model.Movie.Id" method="post" class="mb-4">
+    <div class="mb-2">
+        <label for="rating" class="form-label">Note (1 à 5)</label>
+        <input id="rating" name="rating" type="number" min="1" max="5" class="form-control" required />
+    </div>
+    <div class="mb-2">
+        <label for="comment" class="form-label">Commentaire</label>
+        <textarea id="comment" name="comment" class="form-control"></textarea>
+    </div>
+    <div class="mb-2">
+        <label for="tags" class="form-label">Étiquettes (séparées par des virgules)</label>
+        <input id="tags" name="tags" class="form-control" />
+    </div>
+    <button type="submit" class="btn btn-primary">Publier</button>
+    <a asp-controller="Movie" asp-action="Index" class="btn btn-link">Retour aux films</a>
+</form>
+
+<h4>Avis (@Model.Reviews.Count)</h4>
+
+@foreach (var r in Model.Reviews)
+{
+    <div class="border rounded p-2 mb-2">
+        <strong>@r.Rating / 5</strong>
+        <small class="text-muted">@r.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</small>
+        @if (!string.IsNullOrEmpty(r.Comment))
+        {
+            <p class="mb-1">@r.Comment</p>
+        }
+        @foreach (var tag in r.Tags)
+        {
+            <span class="badge bg-secondary me-1">@tag</span>
+        }
+    </div>
+}

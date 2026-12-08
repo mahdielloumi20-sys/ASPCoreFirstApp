@@ -1,0 +1,90 @@
+@model ASPCoreFirstApp.Models.PaginatedList<ASPCoreFirstApp.Models.Movie>
+
+@{
+    ViewData["Title"] = "Liste des Films";
+}
+
+<style>
+    .movie-list { width: 600px; margin: 0 auto; }
+    .movie-list h2 { font-size: 1.3rem; margin-bottom: 1rem; }
+    .movie-table { width: 100%; border-collapse: collapse; }
+    .movie-table th { text-align: left; font-size: 0.8rem; padding: 8px 12px; }
+    .movie-table td { padding: 12px; border-bottom: 1px solid #e5e5e5; font-size: 0.85rem; }
+    .movie-table tbody tr:nth-child(odd) { background-color: #f2f2f2; }
+    .poster { width: 40px; height: 50px; border: 1px solid #ddd; border-radius: 4px; background-color: #fff; }
+    .pager { display: flex; gap: 16px; justify-content: center; margin-top: 1rem; font-size: 0.85rem; }
+    .pager .disabled { color: #aaa; }
+</style>
+
+<div class="movie-list">
+    <h2>Liste des Films</h2>
+    @if (TempData["Success"] is string ok)
+    {
+        <div class="alert alert-success">@ok</div>
+    }
+
+    <p><a asp-action="Create">Nouveau film</a></p>
+    <table class="movie-table">
+        <thead>
+            <tr>
+                <th><a asp-action="Index" asp-route-sortOrder="@ViewData["IdSort"]" asp-route-pageSize="@Model.PageSize">ID</a></th>
+                <th><a asp-action="Index" asp-route-sortOrder="@ViewData["NameSort"]" asp-route-pageSize="@Model.PageSize">Nom</a></th>
+                <th><a asp-action="Index" asp-route-sortOrder="@ViewData["GenreSort"]" asp-route-pageSize="@Model.PageSize">Genre</a></th>
+                <th>Image</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var movie in Model)
+            {
+                <tr>
+                    <td>@movie.Id</td>
+                    <td><a asp-action="Details" asp-route-id="@movie.Id">@movie.Name</a></td>
+                    <td>@movie.Genre?.Name</td>
+                    <td><div class="poster"></div></td>
+                    <td>
+                        <a asp-action="Edit" asp-route-id="@movie.Id">Modifier</a> |
+                        <a asp-action="Delete" asp-route-id="@movie.Id">Supprimer</a>
+                        |
+                        @if (movie.IsAvailable)
+                            {
+                            <a asp-controller="Rental" asp-action="Create" asp-route-movieId="@movie.Id">Louer</a>
+                            }
+                        else
+                        {   
+                            <span>Loué</span>
+                        }
+                        <a asp-controller="Review" asp-action="Index" asp-route-movieId="@movie.Id">Avis</a>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <div class="pager">
+    @if (Model.HasPreviousPage)
+    {
+        <a asp-action="Index"
+           asp-route-sortOrder="@ViewData["CurrentSort"]"
+           asp-route-page="@(Model.PageIndex - 1)"
+           asp-route-pageSize="@Model.PageSize">Précédent</a>
+    }
+    else
+    {
+        <span class="disabled">Précédent</span>
+    }
+
+    <span>Page @Model.PageIndex sur @Model.TotalPages</span>
+
+    @if (Model.HasNextPage)
+    {
+        <a asp-action="Index"
+           asp-route-sortOrder="@ViewData["CurrentSort"]"
+           asp-route-page="@(Model.PageIndex + 1)"
+           asp-route-pageSize="@Model.PageSize">Suivant</a>
+    }
+    else
+    {
+        <span class="disabled">Suivant</span>
+    }
+</div>
+</div>
