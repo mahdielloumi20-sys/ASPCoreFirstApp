@@ -119,6 +119,30 @@ Le résultat est identique, mais le nombre d'allers-retours vers la base croît 
 - Les deux requêtes ne lisent pas un instantané cohérent : un film peut être supprimé entre les deux. D'où `"(film supprimé)"`.
 - Une location peut référencer un film inexistant (pas de clé étrangère inter-bases).
 
+## Q5. `MovieService` enregistré en singleton : captive dependency
+
+**Expérience 1 : validation par défaut (mode Development)**
+
+`AddSingleton<IMovieService, MovieService>()` empêche l'application de démarrer :
+
+`<message copié>` (« Cannot consume scoped service 'IMovieRepository' from singleton 'IMovieService' »).
+
+**Expérience 2 : validation désactivée** (`ValidateScopes = false`, `ValidateOnBuild = false`, comme par défaut en production)
+
+L'application démarre. 30 requêtes simultanées sur une route qui appelle le service 20 fois donnent `<N>` réponses 500 et `<M>` réponses 200, avec dans le terminal :
+`InvalidOperationException: A second operation was started on this context instance before a previous operation completed.`
+
+**Explication**
+
+- `MovieService` dépend de `IMovieRepository` et `IGenericRepository<Genre>`, qui dépendent d'un `DbContext` enregistré **Scoped** (une instance par requête HTTP).
+- Un singleton n'est construit **qu'une fois**, au premier usage : il capture alors les dépendances de cet instant et les garde jusqu'à l'arrêt de l'application. C'est une **captive dependency** : un service scoped (durée de vie courte) devient prisonnier d'un service plus long.
+- Le `DbContext` capturé est partagé par **toutes** les requêtes et tous les utilisateurs. Or il n'est pas thread-safe (une opération à la fois), d'où l'exception en cas de requêtes simultanées. Il garde aussi en mémoire toutes les entités qu'il suit : données périmées et mémoire qui grossit sans fin.
+- En développement, `ValidateScopes` et `ValidateOnBuild` détectent le problème au démarrage. En production ces contrôles sont désactivés par défaut : le bogue n'apparaît que sous charge, de façon intermittente, ce qui est le plus difficile à diagnostiquer.
+
+**Règle** : un service ne doit pas avoir une durée de vie plus longue que celles de ses dépendances (singleton ⟶ ne dépend que de singletons ; scoped ⟶ scoped ou singleton ; transient ⟶ tout).
+
+**Solution retenue** : `AddScoped<IMovieService, MovieService>()`. Après correction, la même rafale de requêtes donne 100 % de réponses 200.
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : l'`InvalidOperationException` ci-dessus, résolue en laissant le repository choisir son contexte.
