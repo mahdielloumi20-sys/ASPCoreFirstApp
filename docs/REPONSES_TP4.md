@@ -48,6 +48,20 @@ Les deux contextes sont enregistrés comme alias (`AddScoped<DbContext>(sp => sp
 
 **Durée de vie :** `Scoped`, comme les `DbContext`, pour que le repository et le Unit of Work partagent le même suivi d'entités pendant une requête.
 
+## Q3. Pourquoi `IReviewRepository` n'hérite pas d'`IGenericRepository<T>`
+
+`IGenericRepository<T>` est conçu pour EF Core. Les avis sont dans MongoDB, dont le modèle diffère sur plusieurs points :
+
+- **Pas de `DbContext`** : l'accès se fait par `IMongoCollection<Review>`. L'entité `Review` n'appartient à aucun des deux contextes EF.
+- **Pas de suivi d'entités** : en EF, `AddAsync`, `Update` et `Remove` modifient seulement l'état des entités, et l'écriture a lieu au `SaveChanges`. Avec le driver MongoDB, chaque appel (`InsertOneAsync`, `ReplaceOneAsync`, `DeleteOneAsync`) est exécuté tout de suite. Implémenter `Update` et `Remove` génériques donnerait une promesse fausse (une validation différée qui n'existe pas) et violerait le principe de substitution : un code qui attend un `IGenericRepository<T>` supposerait un `Save` ultérieur.
+- **Pas de Unit of Work** : un document s'écrit de façon atomique, et les transactions multi-documents exigent un replica set.
+- **Identifiant** : un `ObjectId` (`string`), alors que `GetByIdAsync(object id)` est pensé pour les clés d'EF.
+
+**Preuve** : en résolvant `IGenericRepository<Review>`, l'application lève
+`InvalidOperationException: Aucun DbContext enregistré ne gère l'entité Review.`
+
+`IReviewRepository` expose à la place des opérations propres aux avis : `GetByMovieAsync`, `InsertAsync` (le nom signale l'écriture immédiate) et `GetAverageRatingAsync` (calcul côté serveur par un pipeline d'agrégation).
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : l'`InvalidOperationException` ci-dessus, résolue en laissant le repository choisir son contexte.
