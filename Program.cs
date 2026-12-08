@@ -2,6 +2,8 @@ using ASPCoreFirstApp.Data;
 using Microsoft.EntityFrameworkCore;
 using MongoDB.Driver;
 using ASPCoreFirstApp.Services;
+using ASPCoreFirstApp.Models;
+using ASPCoreFirstApp.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +17,13 @@ builder.Services.AddDbContext<RentalDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection2")));
 builder.Services.AddScoped<IRentalService, RentalService>();
+
+// Les deux contextes exposés sous leur type de base, pour GenericRepository<T>
+builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
+builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<RentalDbContext>());
+
+builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
+
 builder.Services.AddSingleton<IMongoClient>(_ =>
     new MongoClient(builder.Configuration["MongoDb:ConnectionString"]));
 
@@ -49,6 +58,8 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
+
+
 
 
 app.Run();

@@ -8,7 +8,17 @@ public class GenericRepository<T> : IGenericRepository<T> where T : class
     protected readonly DbContext _context;
     protected readonly DbSet<T> _set;
 
-    public GenericRepository(DbContext context)
+    // Utilisé par le conteneur : on choisit le contexte qui gère l'entité T.
+    public GenericRepository(IEnumerable<DbContext> contexts)
+    {
+        _context = contexts.FirstOrDefault(c => c.Model.FindEntityType(typeof(T)) != null)
+            ?? throw new InvalidOperationException(
+                $"Aucun DbContext enregistré ne gère l'entité {typeof(T).Name}.");
+        _set = _context.Set<T>();
+    }
+
+    // Utilisé par les repositories spécifiques (MovieRepository...) qui imposent leur contexte.
+    protected GenericRepository(DbContext context)
     {
         _context = context;
         _set = context.Set<T>();
