@@ -34,6 +34,20 @@ Les deux contextes sont enregistrés comme alias (`AddScoped<DbContext>(sp => sp
 
 **Vérification** : une route de test a retourné à la fois les films (catalogue) et les clients (location) via `IGenericRepository<Movie>` et `IGenericRepository<Customer>`.
 
+## Q2. Où appeler `SaveChangesAsync()` ?
+
+**Choix : dans une classe dédiée, un Unit of Work, appelée par la couche Service.**
+
+| Emplacement | Verdict |
+|---|---|
+| Dans le repository | Rejeté : chaque opération serait validée à part. Un cas d'usage qui modifie deux entités ferait deux transactions, donc un état partiel possible si la seconde échoue. Le repository doit rester une abstraction de collection. |
+| Dans le service, via le `DbContext` | Rejeté : il violerait la règle `Controller → Service → Repository → DbContext` (le service connaîtrait l'infrastructure). |
+| Dans un Unit of Work | Retenu : le service décide du moment de la validation sans voir le `DbContext`, et toutes les modifications d'un contexte partent dans une seule transaction (`SaveChanges` est atomique par contexte). |
+
+**Adaptation aux deux bases :** `IUnitOfWork` expose `SaveCatalogAsync()` et `SaveRentalAsync()`. Ce sont deux transactions indépendantes, car une transaction ne couvre pas deux bases. Les deux méthodes rendent visible, dans le code du service, qu'une opération touchant les deux bases n'est pas atomique (voir Q8 et Q10).
+
+**Durée de vie :** `Scoped`, comme les `DbContext`, pour que le repository et le Unit of Work partagent le même suivi d'entités pendant une requête.
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : l'`InvalidOperationException` ci-dessus, résolue en laissant le repository choisir son contexte.
