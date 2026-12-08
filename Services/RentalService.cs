@@ -149,4 +149,55 @@ public class RentalService : IRentalService
 
         return await neverQuery.ToListAsync();
     }
+
+    public async Task<IReadOnlyList<RentalHistoryItemVm>> GetRentalHistoryAsync(int customerId)
+    {
+        // Requête 1 (CinemaRentalDb)
+        var rentals = await _rentalRepo.Query()
+                                       .Where(r => r.CustomerId == customerId)
+                                       .OrderByDescending(r => r.RentedAt)
+                                       .ThenByDescending(r => r.Id)
+                                       .Select(r => new { r.Id, r.MovieId, r.RentedAt })
+                                       .ToListAsync();
+        if (rentals.Count == 0)
+            return [];
+
+        // Requête 2 (CinemaDb) : tous les titres d'un coup (IN), sans boucle
+        var ids = rentals.Select(r => r.MovieId).Distinct().ToList();
+        var titles = await _movieRepo.Query()
+                                     .Where(m => ids.Contains(m.Id))
+                                     .Select(m => new { m.Id, m.Name })
+                                     .ToDictionaryAsync(m => m.Id, m => m.Name);
+
+        // Assemblage en mémoire
+        return rentals.Select(r => new RentalHistoryItemVm
+        {
+            RentalId = r.Id,
+            MovieId = r.MovieId,
+            MovieTitle = titles.GetValueOrDefault(r.MovieId, "(film supprimé)"),
+            RentedAt = r.RentedAt
+        }).ToList();
+    }
+
+    public async Task<IReadOnlyList<RentalHistoryItemVm>> GetRentalHistoryNPlusOneAsync(int customerId)
+    {
+        var rentals = await _rentalRepo.Query()
+                                       .Where(r => r.CustomerId == customerId)
+                                       .OrderByDescending(r => r.RentedAt)
+                                       .ToListAsync();
+
+        var result = new List<RentalHistoryItemVm>();
+        foreach (var r in rentals)
+        {
+            var movie = await _movieRepo.GetByIdAsync(r.MovieId);   // un SELECT par location
+            result.Add(new RentalHistoryItemVm
+            {
+                RentalId = r.Id,
+                MovieId = r.MovieId,
+                MovieTitle = movie?.Name ?? "(film supprimé)",
+                RentedAt = r.RentedAt
+            });
+        }
+        return result;
+    }
 }

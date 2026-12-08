@@ -91,6 +91,34 @@ La pagination est traduite par `OFFSET ... ROWS FETCH NEXT ... ROWS ONLY` (derni
 
 Les deux versions renvoient le même résultat, mais la seconde ne passe pas à l'échelle : avec 1 million de films, elle les charge tous en mémoire pour en afficher 5.
 
+## Q4. Historique des locations à travers deux contextes
+
+**Pourquoi un `join` LINQ entre `Rental` et `Movie` n'est pas traduisible en un seul SQL**
+
+- `Rental` est dans `RentalDbContext` (base `CinemaRentalDb`) et `Movie` dans `ApplicationDbContext` (base `CinemaDb`).
+- Une requête LINQ est traduite en **une seule commande SQL, exécutée sur la connexion d'un seul contexte**. Aucune connexion ne voit les deux tables.
+- Ce que j'ai observé en essayant :
+  `InvalidOperationException: <message exact copié>`.
+- Il n'y a pas non plus de clé étrangère entre les deux bases (`Rental.MovieId` est une référence logique).
+
+**Stratégie retenue : deux requêtes puis assemblage en mémoire** (`RentalService.GetRentalHistoryAsync`)
+
+1. Requête 1 sur `CinemaRentalDb` : les locations du client (`Id`, `MovieId`, `RentedAt`), triées par date décroissante.
+2. Requête 2 sur `CinemaDb` : les titres de **tous** les films concernés en une seule fois :
+   `WHERE [m].[Id] IN (...)`, ramenés dans un dictionnaire `Id → titre`.
+3. Assemblage en C# : pour chaque location, `titles.GetValueOrDefault(MovieId, "(film supprimé)")`.
+
+**Risque évité : le N+1**
+
+Charger le film dans une boucle (`foreach (var r in rentals) await GetByIdAsync(r.MovieId)`) envoie 1 requête pour les locations puis **une requête par location**.
+Mesure sur le client n°<…> (<N> locations) : version correcte = 2 requêtes ; version naïve = <N+1> requêtes (`Executed DbCommand` dans le terminal).
+Le résultat est identique, mais le nombre d'allers-retours vers la base croît avec N.
+
+**Limites assumées**
+
+- Les deux requêtes ne lisent pas un instantané cohérent : un film peut être supprimé entre les deux. D'où `"(film supprimé)"`.
+- Une location peut référencer un film inexistant (pas de clé étrangère inter-bases).
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : l'`InvalidOperationException` ci-dessus, résolue en laissant le repository choisir son contexte.

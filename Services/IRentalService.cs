@@ -18,4 +18,10 @@ public interface IRentalService
 
     // 11. Les films du catalogue jamais loués (deux bases)
     Task<IReadOnlyList<MovieListItemVm>> GetNeverRentedMoviesAsync();
+    
+    // I.6 : historique d'un client, titre (catalogue) + date (location) : deux requêtes
+    Task<IReadOnlyList<RentalHistoryItemVm>> GetRentalHistoryAsync(int customerId);
+
+    // Démonstration pédagogique du N+1 
+    Task<IReadOnlyList<RentalHistoryItemVm>> GetRentalHistoryNPlusOneAsync(int customerId);
 }
