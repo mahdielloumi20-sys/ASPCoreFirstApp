@@ -2,25 +2,28 @@ using ASPCoreFirstApp.Data;
 using ASPCoreFirstApp.Models;
 using Microsoft.EntityFrameworkCore;
 using ASPCoreFirstApp.Repositories;
-
+using ASPCoreFirstApp.Models.VM;
 
 namespace ASPCoreFirstApp.Services;
 
 public class RentalService : IRentalService
 {
-    private readonly ApplicationDbContext _catalog;
+        private readonly ApplicationDbContext _catalog;
     private readonly RentalDbContext _rental;
     private readonly IGenericRepository<Rental> _rentalRepo;
     private readonly IGenericRepository<Customer> _customerRepo;
+    private readonly IMovieRepository _movieRepo;
 
     public RentalService(ApplicationDbContext catalog, RentalDbContext rental,
                          IGenericRepository<Rental> rentalRepo,
-                         IGenericRepository<Customer> customerRepo)
+                         IGenericRepository<Customer> customerRepo,
+                         IMovieRepository movieRepo)
     {
         _catalog = catalog;
         _rental = rental;
         _rentalRepo = rentalRepo;
         _customerRepo = customerRepo;
+        _movieRepo = movieRepo;
     }
     public async Task<RentalResult> RentAsync(int movieId, int customerId)
     {
@@ -81,5 +84,69 @@ public class RentalService : IRentalService
         Console.WriteLine(query.ToQueryString());
 
         return await query.AverageAsync() ?? 0;
+    }
+
+    public async Task<IReadOnlyList<MovieRentalCountVm>> GetMostRentedMoviesAsync(int top)
+    {
+        top = Math.Clamp(top, 1, 50);
+
+        var countsQuery = _rentalRepo.Query()
+                                     .GroupBy(r => r.MovieId)
+                                     .Select(g => new { MovieId = g.Key, Count = g.Count() })
+                                     .OrderByDescending(x => x.Count)
+                                     .ThenBy(x => x.MovieId)
+                                     .Take(top);
+
+        Console.WriteLine("=== SQL n°10 - requête 1 (CinemaRentalDb) ===");
+        Console.WriteLine(countsQuery.ToQueryString());
+
+        var counts = await countsQuery.ToListAsync();
+        if (counts.Count == 0)
+            return [];
+
+        // UNE seule requête pour tous les titres (pas de boucle : pas de N+1)
+        var ids = counts.Select(c => c.MovieId).ToList();
+
+        var titlesQuery = _movieRepo.Query()
+                                    .Where(m => ids.Contains(m.Id))
+                                    .Select(m => new { m.Id, m.Name });
+
+        Console.WriteLine("=== SQL n°10 - requête 2 (CinemaDb) ===");
+        Console.WriteLine(titlesQuery.ToQueryString());
+
+        var titles = await titlesQuery.ToDictionaryAsync(m => m.Id, m => m.Name);
+
+        // Assemblage en mémoire ; une location peut référencer un film supprimé (pas de clé étrangère inter-bases)
+        return counts.Select(c => new MovieRentalCountVm
+        {
+            MovieId = c.MovieId,
+            Title = titles.GetValueOrDefault(c.MovieId, "(film supprimé)"),
+            RentalCount = c.Count
+        }).ToList();
+    }
+
+    public async Task<IReadOnlyList<MovieListItemVm>> GetNeverRentedMoviesAsync()
+    {
+        var rentedQuery = _rentalRepo.Query().Select(r => r.MovieId).Distinct();
+
+        Console.WriteLine("=== SQL n°11 - requête 1 (CinemaRentalDb) ===");
+        Console.WriteLine(rentedQuery.ToQueryString());
+
+        var rentedIds = await rentedQuery.ToListAsync();
+
+        var neverQuery = _movieRepo.Query()
+                                   .Where(m => !rentedIds.Contains(m.Id))
+                                   .OrderBy(m => m.Name)
+                                   .Select(m => new MovieListItemVm
+                                   {
+                                       Name = m.Name,
+                                       GenreName = m.Genre!.Name,
+                                       IsAvailable = m.IsAvailable
+                                   });
+
+        Console.WriteLine("=== SQL n°11 - requête 2 (CinemaDb) ===");
+        Console.WriteLine(neverQuery.ToQueryString());
+
+        return await neverQuery.ToListAsync();
     }
 }

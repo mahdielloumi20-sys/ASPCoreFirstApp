@@ -1,4 +1,5 @@
 using ASPCoreFirstApp.Models;
+using ASPCoreFirstApp.Models.VM;
 
 namespace ASPCoreFirstApp.Services;
 
@@ -11,4 +12,10 @@ public interface IRentalService
 
     // 12. Nombre moyen de locations par client (tous les clients comptent)
     Task<double> GetAverageRentalsPerCustomerAsync();
+
+    // 10. Les films les plus loués, avec leur titre (deux bases)
+    Task<IReadOnlyList<MovieRentalCountVm>> GetMostRentedMoviesAsync(int top);
+
+    // 11. Les films du catalogue jamais loués (deux bases)
+    Task<IReadOnlyList<MovieListItemVm>> GetNeverRentedMoviesAsync();
 }
