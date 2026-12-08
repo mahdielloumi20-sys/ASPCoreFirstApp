@@ -1,6 +1,8 @@
 using ASPCoreFirstApp.Data;
 using ASPCoreFirstApp.Models;
 using Microsoft.EntityFrameworkCore;
+using ASPCoreFirstApp.Repositories;
+
 
 namespace ASPCoreFirstApp.Services;
 
@@ -8,13 +10,18 @@ public class RentalService : IRentalService
 {
     private readonly ApplicationDbContext _catalog;
     private readonly RentalDbContext _rental;
+    private readonly IGenericRepository<Rental> _rentalRepo;
+    private readonly IGenericRepository<Customer> _customerRepo;
 
-    public RentalService(ApplicationDbContext catalog, RentalDbContext rental)
+    public RentalService(ApplicationDbContext catalog, RentalDbContext rental,
+                         IGenericRepository<Rental> rentalRepo,
+                         IGenericRepository<Customer> customerRepo)
     {
         _catalog = catalog;
         _rental = rental;
+        _rentalRepo = rentalRepo;
+        _customerRepo = customerRepo;
     }
-
     public async Task<RentalResult> RentAsync(int movieId, int customerId)
     {
         // Le film est chargé AVEC suivi (pas d'AsNoTracking) : on va le modifier.
@@ -47,5 +54,32 @@ public class RentalService : IRentalService
         }
 
         return RentalResult.Ok();
+    }
+
+    public async Task<IReadOnlyList<Rental>> GetLastRentalsAsync(int customerId, int n)
+    {
+        n = Math.Clamp(n, 1, 100);
+
+        var query = _rentalRepo.Query()
+                               .Where(r => r.CustomerId == customerId)
+                               .OrderByDescending(r => r.RentedAt)
+                               .ThenByDescending(r => r.Id)
+                               .Take(n);
+
+        Console.WriteLine("=== SQL (n°9, dernières locations) ===");
+        Console.WriteLine(query.ToQueryString());
+
+        return await query.ToListAsync();
+    }
+
+    public async Task<double> GetAverageRentalsPerCustomerAsync()
+    {
+        var query = _customerRepo.Query()
+                                 .Select(c => (double?)c.Rentals.Count());
+
+        Console.WriteLine("=== SQL (n°12, moyenne par client) ===");
+        Console.WriteLine(query.ToQueryString());
+
+        return await query.AverageAsync() ?? 0;
     }
 }
