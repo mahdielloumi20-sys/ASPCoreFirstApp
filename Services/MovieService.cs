@@ -116,4 +116,44 @@ public class MovieService : IMovieService
             .ThenBy(x => x.GenreName)
             .ToList();
     }
+
+    public async Task<IReadOnlyList<MovieListItemVm>> SearchAsync(
+        string? keyword, Guid? genreId, bool onlyAvailable)
+    {
+        IQueryable<Movie> query = _movies.Query();
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var k = keyword.Trim().ToLower();
+            query = query.Where(m => m.Name.ToLower().Contains(k));
+        }
+
+        if (genreId.HasValue)
+            query = query.Where(m => m.GenreId == genreId.Value);
+
+        if (onlyAvailable)
+            query = query.Where(m => m.IsAvailable);
+
+        var projected = query.OrderBy(m => m.Name).ThenBy(m => m.Id)
+                             .Select(m => new MovieListItemVm
+                             {
+                                 Name = m.Name,
+                                 GenreName = m.Genre!.Name,
+                                 IsAvailable = m.IsAvailable
+                             });
+
+        Console.WriteLine("=== SQL (n°7, recherche) ===");
+        Console.WriteLine(projected.ToQueryString());
+
+        return await projected.ToListAsync();
+    }
+
+    public async Task<bool> CanDeleteGenreAsync(Guid genreId)
+    {
+        var exists = await _genres.Query().AnyAsync(g => g.Id == genreId);
+        if (!exists)
+            return false;
+
+        return await _movies.Query().AllAsync(m => m.GenreId != genreId);
+    }
 }

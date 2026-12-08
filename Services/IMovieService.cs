@@ -25,4 +25,10 @@ public interface IMovieService
 
     // 6. Nombre de films par genre (genres vides inclus), du plus fourni au moins fourni
     Task<IReadOnlyList<GenreMovieCountVm>> GetMovieCountByGenreAsync();
+
+    // 7. Recherche à filtres optionnels, insensible à la casse
+    Task<IReadOnlyList<MovieListItemVm>> SearchAsync(string? keyword, Guid? genreId, bool onlyAvailable);
+
+    // 8. Vrai uniquement si le genre existe et ne contient aucun film
+    Task<bool> CanDeleteGenreAsync(Guid genreId);
 }
