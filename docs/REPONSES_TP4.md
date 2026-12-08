@@ -62,6 +62,35 @@ Les deux contextes sont enregistrés comme alias (`AddScoped<DbContext>(sp => sp
 
 `IReviewRepository` expose à la place des opérations propres aux avis : `GetByMovieAsync`, `InsertAsync` (le nom signale l'écriture immédiate) et `GetAverageRatingAsync` (calcul côté serveur par un pipeline d'agrégation).
 
+## I.4 – Requête n°4 : SQL généré (`ToQueryString()`)
+
+Méthode : `MovieService.GetAvailableByGenreAsync(genreId, sortOrder, page, pageSize)`.
+
+**Version correcte** (tout en SQL) :
+
+```sql
+-- coller ici le SQL de « === SQL (requête n°4, ToQueryString) === »
+```
+
+La pagination est traduite par `OFFSET ... ROWS FETCH NEXT ... ROWS ONLY` (dernières lignes). Le filtre `IsAvailable` et `GenreId` est dans le `WHERE`, le tri dans le `ORDER BY`. `ThenBy(m => m.Id)` rend l'ordre déterministe.
+`PaginatedList.CreateAsync` envoie en plus une requête `COUNT(*)` pour le total des pages (non affichée ici).
+
+**Version avec `ToList()` trop tôt** (`GetAvailableByGenreToListTooEarlyAsync`) :
+
+```sql
+-- coller ici le SQL de « === SQL (ToList trop tôt) === »
+```
+
+| | ToList à la fin | ToList trop tôt |
+|---|---|---|
+| `WHERE` | dans le SQL | absent : filtre fait en C# |
+| `ORDER BY` | dans le SQL | absent : tri fait en C# |
+| `OFFSET/FETCH` | dans le SQL | absent : pagination faite en C# |
+| Lignes transférées | une page | **toute la table** |
+| Exécution | une seule, à `ToListAsync()` (différée jusque-là) | immédiate dès le premier `ToListAsync()` ; les opérateurs suivants sont du LINQ to Objects |
+
+Les deux versions renvoient le même résultat, mais la seconde ne passe pas à l'échelle : avec 1 million de films, elle les charge tous en mémoire pour en afficher 5.
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : l'`InvalidOperationException` ci-dessus, résolue en laissant le repository choisir son contexte.

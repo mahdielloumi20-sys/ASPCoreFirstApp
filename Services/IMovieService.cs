@@ -12,4 +12,10 @@ public interface IMovieService
 
     // 3. Films d'un genre, par identifiant
     Task<IReadOnlyList<Movie>> GetByGenreIdAsync(Guid genreId);
+
+    // 4. Films disponibles d'un genre, avec tri et pagination
+    Task<PaginatedList<Movie>> GetAvailableByGenreAsync(Guid genreId, string? sortOrder, int page, int pageSize);
+
+    // 5. ToList() placé trop tôt 
+    Task<IReadOnlyList<Movie>> GetAvailableByGenreToListTooEarlyAsync(Guid genreId, int page, int pageSize);
 }
