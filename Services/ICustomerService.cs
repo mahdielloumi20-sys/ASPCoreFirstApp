@@ -14,4 +14,5 @@ public interface ICustomerService
     Task<IReadOnlyList<MembershipType>> GetMembershipTypesAsync();
 
     Task CreateAsync(Customer customer);
+    Task<IReadOnlyList<Customer>> GetAllAsync();
 }

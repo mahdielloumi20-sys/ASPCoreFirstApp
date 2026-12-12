@@ -1,11 +1,8 @@
-using ASPCoreFirstApp.Data;
 using ASPCoreFirstApp.Models;
 using ASPCoreFirstApp.Models.VM;
 using ASPCoreFirstApp.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
-using MongoDB.Driver;
 
 namespace AspCoreFirstApp2526.Controllers
 {
@@ -14,23 +11,19 @@ namespace AspCoreFirstApp2526.Controllers
     {
         private readonly IMovieService _movies;
         private readonly IGenreService _genres;
-
-        // TEMPORAIRE : encore utilisés par Details, Rent et AddReview (refactorées à l'étape 42)
-        private readonly ApplicationDbContext _db;
-        private readonly RentalDbContext _rentalDb;
+        private readonly ICustomerService _customersService;
+        private readonly IReviewService _reviews;
         private readonly IRentalService _rentalService;
-        private readonly IMongoCollection<Review> _reviews;
 
         public MovieController(IMovieService movies, IGenreService genres,
-                               ApplicationDbContext db, RentalDbContext rentalDb,
-                               IRentalService rentalService, IMongoDatabase mongo)
+                               ICustomerService customersService, IReviewService reviews,
+                               IRentalService rentalService)
         {
             _movies = movies;
             _genres = genres;
-            _db = db;
-            _rentalDb = rentalDb;
+            _customersService = customersService;
+            _reviews = reviews;
             _rentalService = rentalService;
-            _reviews = mongo.GetCollection<Review>("reviews");
         }
 
         [HttpGet("")]
@@ -114,39 +107,29 @@ namespace AspCoreFirstApp2526.Controllers
             return Content(customer.Name);
         }
 
-        // GET: /Movie/Details/2   (refactorée à l'étape 42)
+        // GET: /Movie/Details/2
         [HttpGet("Details/{id:int}")]
         public async Task<IActionResult> Details(int id)
         {
-            var movie = await _db.Movies.AsNoTracking()
-                                        .FirstOrDefaultAsync(m => m.Id == id);
+            var movie = await _movies.GetByIdAsync(id);
             if (movie is null)
                 return NotFound();
 
-            var reviews = await _reviews.Find(r => r.MovieId == id)
-                                        .SortByDescending(r => r.CreatedAt)
-                                        .ToListAsync();
+            var summary = await _reviews.GetSummaryAsync(id);
 
-            var stats = await _reviews.Aggregate()
-                                      .Match(r => r.MovieId == id)
-                                      .Group(r => r.MovieId, g => new { Avg = g.Average(r => r.Rating) })
-                                      .FirstOrDefaultAsync();
-
-            var customers = await _rentalDb.Customers.AsNoTracking()
-                                           .OrderBy(c => c.Name)
-                                           .ToListAsync();
+            var customers = await _customersService.GetAllAsync();
             ViewBag.Customers = new SelectList(customers, "Id", "Name");
 
             var vm = new MovieDetailsViewModel
             {
                 Movie = movie,
-                Reviews = reviews,
-                AverageRating = stats?.Avg
+                Reviews = summary.Reviews.ToList(),
+                AverageRating = summary.AverageRating
             };
             return View(vm);
         }
 
-        // POST: /Movie/Rent/2   (refactorée à l'étape 42)
+        // POST: /Movie/Rent/2
         [HttpPost("Rent/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Rent(int id, int customerId)
@@ -163,31 +146,21 @@ namespace AspCoreFirstApp2526.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // POST: /Movie/AddReview/2   (refactorée à l'étape 42)
+        // POST: /Movie/AddReview/2
         [HttpPost("AddReview/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AddReview(int id, int rating, string? comment, string? tags)
         {
-            if (!await _db.Movies.AnyAsync(m => m.Id == id))
+            var result = await _reviews.AddAsync(id, rating, comment, tags);
+
+            if (result.IsNotFound)
                 return NotFound();
 
-            if (rating < 1 || rating > 5)
+            if (!result.Success)
             {
-                TempData["Error"] = "La note doit être comprise entre 1 et 5.";
+                TempData["Error"] = result.Error;
                 return RedirectToAction(nameof(Details), new { id });
             }
-
-            var review = new Review
-            {
-                MovieId = id,
-                Rating = rating,
-                Comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim(),
-                Tags = (tags ?? "")
-                       .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                       .ToList()
-            };
-
-            await _reviews.InsertOneAsync(review);
 
             TempData["Success"] = "Merci, votre avis a été enregistré.";
             return RedirectToAction(nameof(Details), new { id });

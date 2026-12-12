@@ -56,6 +56,8 @@ public class CustomerService : ICustomerService
     public async Task CreateAsync(Customer customer)
     {
         await _customers.AddAsync(customer);
-        await _uow.SaveRentalAsync();      // Customer vit dans la base de location
+        await _uow.SaveRentalAsync();    
     }
+    public async Task<IReadOnlyList<Customer>> GetAllAsync()
+        => await _customers.Query().OrderBy(c => c.Name).ToListAsync();
 }

@@ -47,4 +47,10 @@ public class ReviewService : IReviewService
         await _reviews.InsertAsync(review);
         return ServiceResult.Ok();
     }
+    public async Task<ReviewSummary> GetSummaryAsync(int movieId)
+    {
+        var reviews = await _reviews.GetByMovieAsync(movieId);
+        var average = await _reviews.GetAverageRatingAsync(movieId);
+        return new ReviewSummary(reviews, average);
+    }
 }
