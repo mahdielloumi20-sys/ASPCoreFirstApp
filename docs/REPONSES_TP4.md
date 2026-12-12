@@ -154,6 +154,19 @@ L'application démarre. 30 requêtes simultanées sur une route qui appelle le s
 
 **Solution retenue** : `AddScoped<IMovieService, MovieService>()`. Après correction, la même rafale de requêtes donne 100 % de réponses 200.
 
+## Q6. Où placer Identity ?
+
+**Choix : un troisième contexte dédié, `AppIdentityDbContext` (base `CinemaIdentityDb`).**
+
+| Option | Verdict |
+|---|---|
+| Dans `ApplicationDbContext` (catalogue) | Rejeté : le catalogue ne gère que `Movie` et `Genre`. Y mettre mots de passe hachés et rôles mélange sécurité et données du catalogue. |
+| Dans `RentalDbContext` (location) | Tentant (`CustomerId` pourrait être une vraie clé étrangère et l'inscription serait atomique), mais rejeté : un compte n'est pas un client (l'administrateur n'est pas client), et le schéma d'Identity évoluerait avec celui de la location. |
+| Contexte dédié | Retenu : une responsabilité par contexte (catalogue, location, identité). L'authentification est transversale : elle concerne aussi bien un client qu'un administrateur. |
+
+**Coût assumé :** `ApplicationUser.CustomerId` référence un `Customer` d'une autre base : aucune clé étrangère possible (SQL Server n'a pas de contrainte entre bases, EF ne modélise pas de relation entre contextes). C'est une référence logique, que l'application doit garder cohérente (voir Q8). L'inscription écrit dans deux bases, donc elle n'est plus atomique.
+
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : l'`InvalidOperationException` ci-dessus, résolue en laissant le repository choisir son contexte.
