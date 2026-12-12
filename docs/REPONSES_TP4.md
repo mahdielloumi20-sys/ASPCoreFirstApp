@@ -2,6 +2,17 @@
 
 > Remarque : `ApplicationDbContext` est le contexte du catalogue (le `CatalogDbContext` du sujet).
 
+## I.1 – Règle de dépendance : Controller → Service → Repository → DbContext
+
+Les cinq contrôleurs (`Genre`, `Customer`, `Review`, `Movie`, `Rental`) dépendent uniquement d'interfaces de services (`IGenreService`, `ICustomerService`, `IReviewService`, `IMovieService`, `IRentalService`).
+
+**Vérification** (aucun résultat attendu) :
+
+`Select-String -Path "Controllers\*.cs" -Pattern "DbContext|IMongo"` → aucun résultat.
+
+**Ce qui reste dans les contrôleurs** : uniquement la couche présentation (liaison HTTP avec `[Bind]`, `ModelState`, `SelectList`, redirections, `TempData`).
+**Limite connue** : les services utilisent les méthodes d'extension asynchrones d'EF Core (`ToListAsync`, `Include`...) sur les `IQueryable` fournis par les repositories, sans jamais référencer un `DbContext`.
+
 ## Q1. InvalidOperationException à la résolution du repository
 
 **Erreur observée**

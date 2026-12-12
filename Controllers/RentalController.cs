@@ -1,27 +1,26 @@
-using ASPCoreFirstApp.Data;
-using ASPCoreFirstApp.Models;
+using ASPCoreFirstApp.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.EntityFrameworkCore;
 
 namespace ASPCoreFirstApp.Controllers;
 
 public class RentalController : Controller
 {
-    private readonly ApplicationDbContext _catalog;
-    private readonly RentalDbContext _rental;
+    private readonly IMovieService _movies;
+    private readonly ICustomerService _customers;
+    private readonly IRentalService _rentals;
 
-    public RentalController(ApplicationDbContext catalog, RentalDbContext rental)
+    public RentalController(IMovieService movies, ICustomerService customers, IRentalService rentals)
     {
-        _catalog = catalog;
-        _rental = rental;
+        _movies = movies;
+        _customers = customers;
+        _rentals = rentals;
     }
 
     // GET: /Rental/Create?movieId=1
     public async Task<IActionResult> Create(int movieId)
     {
-        var movie = await _catalog.Movies.AsNoTracking()
-                                         .FirstOrDefaultAsync(m => m.Id == movieId);
+        var movie = await _movies.GetByIdAsync(movieId);
         if (movie is null)
             return NotFound();
 
@@ -34,38 +33,25 @@ public class RentalController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(int movieId, int customerId)
     {
-        var movie = await _catalog.Movies.FirstOrDefaultAsync(m => m.Id == movieId);
+        var movie = await _movies.GetByIdAsync(movieId);
         if (movie is null)
             return NotFound();
 
-        if (!movie.IsAvailable)
+        var result = await _rentals.RentAsync(movieId, customerId);
+
+        if (!result.Success)
         {
-            ModelState.AddModelError(string.Empty, "Ce film est déjà loué.");
+            ModelState.AddModelError(string.Empty, result.Error ?? "La location a échoué.");
             await LoadCustomersAsync(customerId);
             return View(movie);
         }
-
-        if (!await _rental.Customers.AnyAsync(c => c.Id == customerId))
-        {
-            ModelState.AddModelError(string.Empty, "Client inconnu.");
-            await LoadCustomersAsync();
-            return View(movie);
-        }
-
-        _rental.Rentals.Add(new Rental { MovieId = movieId, CustomerId = customerId });
-        await _rental.SaveChangesAsync();      // transaction 1 : base de location
-
-        movie.IsAvailable = false;
-        await _catalog.SaveChangesAsync();     // transaction 2 : base du catalogue
 
         return RedirectToAction("Index", "Movie");
     }
 
     private async Task LoadCustomersAsync(int? selectedId = null)
     {
-        var customers = await _rental.Customers.AsNoTracking()
-                                               .OrderBy(c => c.Name)
-                                               .ToListAsync();
+        var customers = await _customers.GetAllAsync();
         ViewBag.Customers = new SelectList(customers, "Id", "Name", selectedId);
     }
 }
