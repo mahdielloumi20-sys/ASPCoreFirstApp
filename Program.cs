@@ -18,8 +18,6 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 builder.Services.AddDbContext<RentalDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("DefaultConnection2")));
-builder.Services.AddScoped<IRentalService, RentalService>();
-builder.Services.AddScoped<IMovieService, MovieService>();
 
 
 // Les deux contextes exposés sous leur type de base, pour GenericRepository<T>
@@ -28,8 +26,14 @@ builder.Services.AddScoped<DbContext>(sp => sp.GetRequiredService<RentalDbContex
 
 builder.Services.AddScoped(typeof(IGenericRepository<>), typeof(GenericRepository<>));
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-builder.Services.AddScoped<IMovieService, MovieService>();
+builder.Services.AddScoped<IMovieRepository, MovieRepository>();
 builder.Services.AddScoped<IReviewRepository, ReviewRepository>();
+
+builder.Services.AddScoped<IRentalService, RentalService>();
+builder.Services.AddScoped<IMovieService, MovieService>();
+builder.Services.AddScoped<IGenreService, GenreService>();
+builder.Services.AddScoped<ICustomerService, CustomerService>();
+
 
 
 builder.Services.AddSingleton<IMongoClient>(_ =>

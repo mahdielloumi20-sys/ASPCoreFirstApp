@@ -1,18 +1,17 @@
-using ASPCoreFirstApp.Data;
 using ASPCoreFirstApp.Models;
+using ASPCoreFirstApp.Services;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace ASPCoreFirstApp.Controllers;
 
 public class GenreController : Controller
 {
-    private readonly ApplicationDbContext _db;
+    private readonly IGenreService _genres;
 
-    public GenreController(ApplicationDbContext db) => _db = db;
+    public GenreController(IGenreService genres) => _genres = genres;
 
     public async Task<IActionResult> Index()
-        => View(await _db.Genres.AsNoTracking().ToListAsync());
+        => View(await _genres.GetAllAsync());
 
     public IActionResult Create() => View();
 
@@ -22,8 +21,7 @@ public class GenreController : Controller
     {
         if (!ModelState.IsValid) return View(genre);
 
-        _db.Genres.Add(genre);
-        await _db.SaveChangesAsync();
+        await _genres.CreateAsync(genre);
         return RedirectToAction(nameof(Index));
     }
 }
