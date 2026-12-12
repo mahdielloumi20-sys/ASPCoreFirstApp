@@ -23,4 +23,6 @@ public class GenreService : IGenreService
         await _genres.AddAsync(genre);
         await _uow.SaveCatalogAsync();
     }
+    public async Task<IReadOnlyList<Genre>> GetAllOrderedAsync()
+        => await _genres.Query().OrderBy(g => g.Name).ToListAsync();
 }

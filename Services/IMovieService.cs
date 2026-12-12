@@ -31,4 +31,12 @@ public interface IMovieService
 
     // 8. Vrai uniquement si le genre existe et ne contient aucun film
     Task<bool> CanDeleteGenreAsync(Guid genreId);
+
+    // --- Pour MovieController (liste et CRUD) ---
+    Task<PaginatedList<Movie>> GetPagedAsync(string? sortOrder, int page, int pageSize);
+    Task<Movie?> GetByIdAsync(int id);         
+    Task<Movie?> GetWithGenreAsync(int id);     
+    Task CreateAsync(Movie movie);
+    Task<bool> UpdateAsync(int id, string name, Guid genreId);
+    Task<bool> DeleteAsync(int id);    
 }

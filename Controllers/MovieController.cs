@@ -1,51 +1,56 @@
-using ASPCoreFirstApp.Models;
-using Microsoft.AspNetCore.Mvc;
-using ASPCoreFirstApp.Models.VM;
 using ASPCoreFirstApp.Data;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.AspNetCore.Mvc.Rendering;
-using ASPCoreFirstApp.Services;
+using ASPCoreFirstApp.Models;
 using ASPCoreFirstApp.Models.VM;
+using ASPCoreFirstApp.Services;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
 using MongoDB.Driver;
-
 
 namespace AspCoreFirstApp2526.Controllers
 {
     [Route("[controller]")]
     public class MovieController : Controller
     {
+        private readonly IMovieService _movies;
+        private readonly IGenreService _genres;
+
+        // TEMPORAIRE : encore utilisés par Details, Rent et AddReview (refactorées à l'étape 42)
+        private readonly ApplicationDbContext _db;
+        private readonly RentalDbContext _rentalDb;
+        private readonly IRentalService _rentalService;
+        private readonly IMongoCollection<Review> _reviews;
+
+        public MovieController(IMovieService movies, IGenreService genres,
+                               ApplicationDbContext db, RentalDbContext rentalDb,
+                               IRentalService rentalService, IMongoDatabase mongo)
+        {
+            _movies = movies;
+            _genres = genres;
+            _db = db;
+            _rentalDb = rentalDb;
+            _rentalService = rentalService;
+            _reviews = mongo.GetCollection<Review>("reviews");
+        }
+
         [HttpGet("")]
         [HttpGet("Index")]
         public async Task<IActionResult> Index(string? sortOrder, int page = 1, int pageSize = 5)
         {
-            pageSize = Math.Clamp(pageSize, 1, 50);
-
             ViewData["CurrentSort"] = sortOrder;
             ViewData["IdSort"]    = sortOrder == "id"    ? "id_desc"    : "id";
             ViewData["NameSort"]  = sortOrder == "name"  ? "name_desc"  : "name";
             ViewData["GenreSort"] = sortOrder == "genre" ? "genre_desc" : "genre";
 
-            var query = _db.Movies.Include(m => m.Genre).AsNoTracking();
-
-            query = sortOrder switch
-            {
-                "id_desc"    => query.OrderByDescending(m => m.Id),
-                "name"       => query.OrderBy(m => m.Name).ThenBy(m => m.Id),
-                "name_desc"  => query.OrderByDescending(m => m.Name).ThenBy(m => m.Id),
-                "genre"      => query.OrderBy(m => m.Genre!.Name).ThenBy(m => m.Id),
-                "genre_desc" => query.OrderByDescending(m => m.Genre!.Name).ThenBy(m => m.Id),
-        _            => query.OrderBy(m => m.Id)
-            };
-
-            var movies = await PaginatedList<Movie>.CreateAsync(query, page, pageSize);
+            var movies = await _movies.GetPagedAsync(sortOrder, page, pageSize);
             return View(movies);
         }
+
         // GET: /Movie/Edit/5
         [HttpGet("Edit/{id:int}")]
         public async Task<IActionResult> Edit(int id)
         {
-            var movie = await _db.Movies.AsNoTracking()
-                                        .FirstOrDefaultAsync(m => m.Id == id);
+            var movie = await _movies.GetByIdAsync(id);
             if (movie is null)
                 return NotFound();
 
@@ -66,14 +71,9 @@ namespace AspCoreFirstApp2526.Controllers
                 return View(movie);
             }
 
-            var existing = await _db.Movies.FirstOrDefaultAsync(m => m.Id == id);
-            if (existing is null)
+            if (!await _movies.UpdateAsync(id, movie.Name, movie.GenreId))
                 return NotFound();
 
-            existing.Name = movie.Name;
-            existing.GenreId = movie.GenreId;
-
-            await _db.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
         }
 
@@ -90,21 +90,7 @@ namespace AspCoreFirstApp2526.Controllers
             new Customer { Id = 3, Name = "Chaima" }
         };
 
-                private readonly ApplicationDbContext _db;
-        private readonly RentalDbContext _rentalDb;
-        private readonly IRentalService _rentalService;
-        private readonly IMongoCollection<Review> _reviews;
-
-        public MovieController(ApplicationDbContext db, RentalDbContext rentalDb,
-                               IRentalService rentalService, IMongoDatabase mongo)
-        {
-            _db = db;
-            _rentalDb = rentalDb;
-            _rentalService = rentalService;
-            _reviews = mongo.GetCollection<Review>("reviews");
-        }
-
-         // GET: /Movie/MovieCustomers
+        // GET: /Movie/MovieCustomers
         [HttpGet("MovieCustomers")]
         public IActionResult MovieCustomers()
         {
@@ -128,28 +114,24 @@ namespace AspCoreFirstApp2526.Controllers
             return Content(customer.Name);
         }
 
-                // GET: /Movie/Details/2
+        // GET: /Movie/Details/2   (refactorée à l'étape 42)
         [HttpGet("Details/{id:int}")]
         public async Task<IActionResult> Details(int id)
         {
-            // 1. SQL Server : le film
             var movie = await _db.Movies.AsNoTracking()
                                         .FirstOrDefaultAsync(m => m.Id == id);
             if (movie is null)
                 return NotFound();
 
-            // 2. MongoDB : les avis, du plus récent au plus ancien
             var reviews = await _reviews.Find(r => r.MovieId == id)
                                         .SortByDescending(r => r.CreatedAt)
                                         .ToListAsync();
 
-            // 3. MongoDB : la moyenne, calculée côté serveur
             var stats = await _reviews.Aggregate()
                                       .Match(r => r.MovieId == id)
                                       .Group(r => r.MovieId, g => new { Avg = g.Average(r => r.Rating) })
                                       .FirstOrDefaultAsync();
 
-            // Liste des clients pour la location (étape 17)
             var customers = await _rentalDb.Customers.AsNoTracking()
                                            .OrderBy(c => c.Name)
                                            .ToListAsync();
@@ -163,7 +145,8 @@ namespace AspCoreFirstApp2526.Controllers
             };
             return View(vm);
         }
-        // POST: /Movie/Rent/2
+
+        // POST: /Movie/Rent/2   (refactorée à l'étape 42)
         [HttpPost("Rent/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Rent(int id, int customerId)
@@ -180,7 +163,7 @@ namespace AspCoreFirstApp2526.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // POST: /Movie/AddReview/2
+        // POST: /Movie/AddReview/2   (refactorée à l'étape 42)
         [HttpPost("AddReview/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AddReview(int id, int rating, string? comment, string? tags)
@@ -229,17 +212,13 @@ namespace AspCoreFirstApp2526.Controllers
                 return View(movie);
             }
 
-             movie.IsAvailable = true;
-            _db.Movies.Add(movie);
-            await _db.SaveChangesAsync();
+            await _movies.CreateAsync(movie);
             return RedirectToAction(nameof(Index));
         }
 
-                private async Task LoadGenresAsync(Guid? selectedId = null)
+        private async Task LoadGenresAsync(Guid? selectedId = null)
         {
-            var genres = await _db.Genres.AsNoTracking()
-                                 .OrderBy(g => g.Name)
-                                 .ToListAsync();
+            var genres = await _genres.GetAllOrderedAsync();
             ViewBag.Genres = new SelectList(genres, "Id", "Name", selectedId);
         }
 
@@ -247,9 +226,7 @@ namespace AspCoreFirstApp2526.Controllers
         [HttpGet("Delete/{id:int}")]
         public async Task<IActionResult> Delete(int id)
         {
-            var movie = await _db.Movies.Include(m => m.Genre)
-                                .AsNoTracking()
-                                .FirstOrDefaultAsync(m => m.Id == id);
+            var movie = await _movies.GetWithGenreAsync(id);
             if (movie is null)
                 return NotFound();
 
@@ -261,12 +238,7 @@ namespace AspCoreFirstApp2526.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            var movie = await _db.Movies.FindAsync(id);
-            if (movie is not null)
-            {
-                _db.Movies.Remove(movie);
-                await _db.SaveChangesAsync();
-            }
+            await _movies.DeleteAsync(id);
             return RedirectToAction(nameof(Index));
         }
     }
