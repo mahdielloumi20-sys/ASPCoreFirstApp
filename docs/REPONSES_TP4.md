@@ -196,6 +196,12 @@ Migration `InitialIdentity` du contexte `AppIdentityDbContext` (dossier `Migrati
 
 **Conclusion** : l'ordre est `UseRouting` → `UseAuthentication` → `UseAuthorization` → endpoints. Le bogue est silencieux (aucune exception) : seuls des utilisateurs légitimes se voient refuser l'accès.
 
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
-- **Q1** : l'`InvalidOperationException` ci-dessus, résolue en laissant le repository choisir son contexte.
+- **Q1** : `InvalidOperationException` à la résolution de `GenericRepository<T>` (le conteneur n'a pas de `DbContext` à fournir). Résolu en laissant le repository choisir, parmi les contextes enregistrés, celui dont le modèle contient l'entité.
+- **Démarrage impossible après le refactor des contrôleurs** : `Unable to resolve service for type 'IMovieRepository' while attempting to activate 'MovieService'`. L'enregistrement `AddScoped<IMovieRepository, MovieRepository>()` avait disparu de `Program.cs` lors d'un nettoyage. En mode Development, `ValidateOnBuild` détecte l'oubli dès le démarrage. J'ai rétabli la ligne.
+- **Pages Identity en erreur** : `The default Identity UI layout requires a partial view '_LoginPartial'`. L'interface par défaut d'Identity délègue à l'application l'affichage de l'état de connexion. J'ai créé `Views/Shared/_LoginPartial.cshtml`.
+- **Scaffolding** : `'--userClass' cannot be used to specify a user class when using an existing DbContext`. Avec `-dc`, le générateur déduit la classe d'utilisateur du contexte (`IdentityDbContext<ApplicationUser>`). J'ai relancé sans `--userClass`.
+- **Fichier `.cs` « manquant » dans l'explorateur** : simple regroupement visuel de VS Code (`Register.cshtml.cs` est rangé sous `Register.cshtml`). Vérifié avec `Get-ChildItem`.
+- **Avertissements NuGet** (`NU1901`, `NU1902`, `NU1903`) : alertes de sécurité sur des dépendances. Les deux `NU1901` venaient du package de génération de code, retiré après le scaffolding.
