@@ -167,6 +167,18 @@ L'application démarre. 30 requêtes simultanées sur une route qui appelle le s
 **Coût assumé :** `ApplicationUser.CustomerId` référence un `Customer` d'une autre base : aucune clé étrangère possible (SQL Server n'a pas de contrainte entre bases, EF ne modélise pas de relation entre contextes). C'est une référence logique, que l'application doit garder cohérente (voir Q8). L'inscription écrit dans deux bases, donc elle n'est plus atomique.
 
 
+## II.1 – Migration d'Identity
+
+Migration `InitialIdentity` du contexte `AppIdentityDbContext` (dossier `Migrations/Identity`), appliquée à la base `CinemaIdentityDb`.
+
+**Tables `AspNet*` créées**
+
+![Tables AspNet*](captures/II1_tables_aspnet.png)
+
+**Colonnes personnalisées de `AspNetUsers` : `City` et `CustomerId`**
+
+![Colonnes de AspNetUsers](captures/II1_colonnes_aspnetusers.png)
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : l'`InvalidOperationException` ci-dessus, résolue en laissant le repository choisir son contexte.
