@@ -4,7 +4,6 @@ using MongoDB.Driver;
 using ASPCoreFirstApp.Services;
 using ASPCoreFirstApp.Models;
 using ASPCoreFirstApp.Repositories;
-using ASPCoreFirstApp.Models;
 using Microsoft.AspNetCore.Identity;
 
 
