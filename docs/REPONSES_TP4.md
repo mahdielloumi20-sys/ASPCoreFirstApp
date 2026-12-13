@@ -179,6 +179,23 @@ Migration `InitialIdentity` du contexte `AppIdentityDbContext` (dossier `Migrati
 
 ![Colonnes de AspNetUsers](captures/II1_colonnes_aspnetusers.png)
 
+## Q7. Inversion de `UseAuthentication` et `UseAuthorization`
+
+**Rôle de chaque middleware**
+- `UseAuthentication` lit le cookie de connexion et remplit `HttpContext.User` (qui est l'utilisateur).
+- `UseAuthorization` lit `HttpContext.User` et les métadonnées de l'endpoint (`[Authorize]`, `RequireAuthorization`) pour décider si la requête peut continuer.
+
+**Expérience** : route temporaire `GET /test-auth` protégée par `RequireAuthorization()`, compte `test@example.com`.
+
+| Ordre | Utilisateur connecté | Utilisateur anonyme |
+|---|---|---|
+| `UseAuthentication` puis `UseAuthorization` (correct) | 200, JSON `{name: "test@example.com", authenticated: true}` | 302 vers `/Identity/Account/Login?ReturnUrl=%2Ftest-auth` |
+| `UseAuthorization` puis `UseAuthentication` (inversé) | **302 vers la page de connexion, bien que connecté** (`<code observé>`) | 302 vers la page de connexion |
+
+**Explication** : quand l'autorisation s'exécute avant l'authentification, `HttpContext.User` est encore anonyme : l'utilisateur est refusé, même avec un cookie valide. L'authentification s'exécute ensuite et remplit `User`, mais trop tard. Le menu (`_LoginPartial`), rendu après les deux middlewares, affiche alors « Bonjour <email> » : <observation du menu>.
+
+**Conclusion** : l'ordre est `UseRouting` → `UseAuthentication` → `UseAuthorization` → endpoints. Le bogue est silencieux (aucune exception) : seuls des utilisateurs légitimes se voient refuser l'accès.
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : l'`InvalidOperationException` ci-dessus, résolue en laissant le repository choisir son contexte.
