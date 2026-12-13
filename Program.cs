@@ -55,6 +55,8 @@ builder.Services.AddScoped<IMovieService, MovieService>();
 builder.Services.AddScoped<IGenreService, GenreService>();
 builder.Services.AddScoped<ICustomerService, CustomerService>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
+builder.Services.AddScoped<IAccountService, AccountService>();
+
 
 
 builder.Services.AddSingleton<IMongoClient>(_ =>
@@ -93,7 +95,6 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 app.MapRazorPages().WithStaticAssets();
-
 
 
 app.Run();

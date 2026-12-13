@@ -60,4 +60,34 @@ public class CustomerService : ICustomerService
     }
     public async Task<IReadOnlyList<Customer>> GetAllAsync()
         => await _customers.Query().OrderBy(c => c.Name).ToListAsync();
+    public async Task<Customer> CreateForUserAsync(string name, string? email)
+    {
+
+        var standard = await _memberships.Query().FirstOrDefaultAsync(m => m.Name == "Standard")
+            ?? throw new InvalidOperationException("Le type d'abonnement 'Standard' est introuvable.");
+
+        var customer = new Customer
+        {
+            Name = name.Length > 100 ? name[..100] : name,  
+            Email = email,
+            MembershipTypeId = standard.Id
+        };
+
+        await _customers.AddAsync(customer);
+        await _uow.SaveRentalAsync();    
+        return customer;                 
+    }
+
+    public async Task<bool> ExistsAsync(int id)
+        => await _customers.Query().AnyAsync(c => c.Id == id);
+
+    public async Task DeleteAsync(int id)
+    {
+        var customer = await _customers.GetByIdAsync(id);
+        if (customer is null)
+            return;
+
+        _customers.Remove(customer);
+        await _uow.SaveRentalAsync();
+    }
 }

@@ -15,4 +15,7 @@ public interface ICustomerService
 
     Task CreateAsync(Customer customer);
     Task<IReadOnlyList<Customer>> GetAllAsync();
+    Task<Customer> CreateForUserAsync(string name, string? email);
+    Task<bool> ExistsAsync(int id);
+    Task DeleteAsync(int id);    
 }

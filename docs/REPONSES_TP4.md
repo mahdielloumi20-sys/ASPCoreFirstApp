@@ -197,6 +197,34 @@ Migration `InitialIdentity` du contexte `AppIdentityDbContext` (dossier `Migrati
 **Conclusion** : l'ordre est `UseRouting` → `UseAuthentication` → `UseAuthorization` → endpoints. Le bogue est silencieux (aucune exception) : seuls des utilisateurs légitimes se voient refuser l'accès.
 
 
+## Q8. Inscription : écritures dans deux bases
+
+**Les écritures.** L'inscription écrit dans `CinemaIdentityDb` (compte), puis `CinemaRentalDb` (client), puis de nouveau `CinemaIdentityDb` (lier `CustomerId`, connu seulement après l'insertion du client). Aucune transaction ne couvre les deux bases.
+Le compte est créé **avant** le client : les échecs fréquents (mot de passe refusé, e-mail déjà pris) sont détectés par Identity à la création du compte et n'ont encore rien écrit dans la base de location.
+Le `Customer` est créé avec l'abonnement Standard, et jamais rattaché à un client existant d'après l'e-mail (l'e-mail n'est pas confirmé : usurpation possible).
+(Remarque : Customer vit dans `RentalDbContext` depuis le TP3, et non dans le catalogue comme le dit le sujet.)
+
+**Que se passe-t-il si la seconde écriture échoue ?** (panne simulée de `CinemaRentalDb` pour les adresses contenant « echec »)
+- Le compte existe dans Identity avec `CustomerId = NULL`, aucun client n'existe : **compte orphelin**, état incohérent entre les deux bases.
+- L'utilisateur est bloqué : se réinscrire avec la même adresse est refusé (« déjà pris »), il peut se connecter mais ne pourra pas louer.
+
+**Stratégie 1 : compensation.** Si l'écriture 2 ou 3 échoue, on défait : suppression du client (s'il a été créé) puis du compte.
+**Stratégie 2 : création paresseuse.** L'inscription ne crée que le compte ; le client est créé à la première location si `CustomerId` est vide.
+
+| | Compensation | Création paresseuse |
+|---|---|---|
+| Cohérence à l'inscription | Oui (compte + client, ou rien) | Pas de client avant la 1re location |
+| Risque | La compensation peut échouer (même panne) | Première location plus lente ou en échec ; deux locations simultanées d'un nouvel utilisateur peuvent créer deux clients |
+| Scénario du sujet (« utilisateur + client créés ») | Respecté | Non respecté à l'inscription |
+
+**Choix retenu : compensation + création paresseuse en filet de sécurité.**
+- `AccountService.RegisterAsync` : compte, client, liaison ; en cas d'échec, `CompensateAsync` supprime client puis compte (chaque étape dans son propre `try/catch`, erreurs journalisées en `Critical`), et renvoie un message d'erreur à l'utilisateur.
+- `AccountService.EnsureCustomerAsync(userId)` : idempotent. Crée et lie un client seulement s'il manque. Elle répare les comptes créés avant cette fonctionnalité, les comptes dont la compensation a échoué, et sert au compte administrateur.
+
+**Observations** (à remplacer par les tiennes) : après la panne simulée avec compensation, aucune ligne dans `AspNetUsers` ni `rental.Customers` pour `echec2@example.com`, message d'erreur affiché à l'utilisateur ; `EnsureCustomerAsync` appelée deux fois renvoie deux fois le même identifiant, et répare `echec1@example.com`.
+
+**Limites.** Si la compensation échoue aussi, un compte sans client subsiste ; il peut se connecter et est réparé à sa première location (`EnsureCustomerAsync`), mais ne peut pas se réinscrire avec la même adresse. Une vraie solution de production utiliserait un *outbox* ou une file de messages (traitement asynchrone et rejouable).
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : `InvalidOperationException` à la résolution de `GenericRepository<T>` (le conteneur n'a pas de `DbContext` à fournir). Résolu en laissant le repository choisir, parmi les contextes enregistrés, celui dont le modèle contient l'entité.
