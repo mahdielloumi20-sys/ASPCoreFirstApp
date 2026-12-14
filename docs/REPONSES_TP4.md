@@ -225,6 +225,32 @@ Le `Customer` est créé avec l'abonnement Standard, et jamais rattaché à un c
 
 **Limites.** Si la compensation échoue aussi, un compte sans client subsiste ; il peut se connecter et est réparé à sa première location (`EnsureCustomerAsync`), mais ne peut pas se réinscrire avec la même adresse. Une vraie solution de production utiliserait un *outbox* ou une file de messages (traitement asynchrone et rejouable).
 
+## II.3 – Rôles et compte administrateur au démarrage
+
+`IdentitySeeder.SeedAsync` (appelé dans `Program.cs` avant `app.Run()`) :
+1. crée les rôles `Admin` et `Customer` s'ils n'existent pas (`RoleManager`) ;
+2. crée le compte `admin@cinema.local` s'il n'existe pas (`UserManager`) et lui donne le rôle `Admin`.
+Il est **idempotent** : il s'exécute à chaque démarrage et ne crée que ce qui manque.
+Il passe par du code et non par `HasData`, car un compte exige un mot de passe haché et des champs calculés par `UserManager`.
+
+**Le mot de passe de l'administrateur n'est ni dans le code ni dans un `appsettings.json` versionné.**
+
+- L'e-mail (non secret) est dans `appsettings.json` : `"SeedAdmin": { "Email": "admin@cinema.local" }`.
+- Le mot de passe est dans les **User Secrets**, stockés hors du projet (`%APPDATA%\Microsoft\UserSecrets\<UserSecretsId>\secrets.json`) :
+
+```powershell
+dotnet user-secrets init
+dotnet user-secrets set "SeedAdmin:Password" "<mot de passe>"
+```
+
+- Lecture dans le code : `var password = config["SeedAdmin:Password"];` (`IConfiguration` fusionne `appsettings.json`, les User Secrets en environnement `Development`, puis les variables d'environnement).
+- En production : variable d'environnement `SeedAdmin__Password` (deux soulignés pour le `:`).
+- Si la valeur manque, le seed journalise un avertissement et n'crée pas l'admin (l'application démarre quand même).
+
+**Vérifié** : `git grep` ne trouve le mot de passe dans aucun fichier ; seul `ASPCoreFirstApp.csproj` contient la ligne `UserSecretsId` (un identifiant, pas un secret).
+Un secret commité une fois reste lisible dans l'historique Git même après suppression : il faut alors le changer.
+
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : `InvalidOperationException` à la résolution de `GenericRepository<T>` (le conteneur n'a pas de `DbContext` à fournir). Résolu en laissant le repository choisir, parmi les contextes enregistrés, celui dont le modèle contient l'entité.

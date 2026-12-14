@@ -95,6 +95,6 @@ app.MapControllerRoute(
     .WithStaticAssets();
 
 app.MapRazorPages().WithStaticAssets();
-
+await IdentitySeeder.SeedAsync(app.Services);
 
 app.Run();
