@@ -1,5 +1,8 @@
 using ASPCoreFirstApp.Models;
 using Microsoft.AspNetCore.Identity;
+using ASPCoreFirstApp.Models.VM;
+using Microsoft.EntityFrameworkCore;
+
 
 namespace ASPCoreFirstApp.Services;
 
@@ -90,4 +93,10 @@ public class AccountService : IAccountService
 
         return customer.Id;
     }
+    public async Task<IReadOnlyList<UserListItemVm>> GetUsersAsync()
+        => await _users.Users
+                       .AsNoTracking()
+                       .OrderBy(u => u.Email)
+                       .Select(u => new UserListItemVm { Email = u.Email ?? "", City = u.City })
+                       .ToListAsync();
 }

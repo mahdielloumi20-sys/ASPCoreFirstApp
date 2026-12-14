@@ -280,6 +280,19 @@ Un secret commité une fois reste lisible dans l'historique Git même après sup
 **Pourquoi des redirections et pas 401 / 403** : le schéma d'authentification par cookie d'Identity est conçu pour des pages web. Il convertit le 401 en redirection vers la page de connexion et le 403 en redirection vers la page d'accès refusé. Une API à jeton (JWT) renverrait directement 401 et 403.
 **Différence utile** : l'anonyme peut se connecter et réessayer (la page de connexion a du sens) ; le client déjà connecté n'a aucun intérêt à se reconnecter, il reçoit un message d'accès refusé.
 
+## II.4 – `UserManagement` (liste des utilisateurs)
+
+`UserManagementController` (`[Authorize(Roles = AppRoles.Admin)]`) → `IAccountService.GetUsersAsync()` → `UserManager.Users`.
+La requête **projette** uniquement `Email` et `City` vers `UserListItemVm` : le `PasswordHash` et le `SecurityStamp` ne sont jamais chargés.
+Le lien « Utilisateurs » du menu n'apparaît que pour l'administrateur (`User.IsInRole("Admin")`) ; il n'est qu'un confort, la protection réelle étant l'attribut côté serveur.
+
+| Profil | `/UserManagement` |
+|---|---|
+| Anonyme | 302 → Login |
+| Client | 302 → AccessDenied |
+| Admin | 200, e-mails et villes affichés |
+
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : `InvalidOperationException` à la résolution de `GenericRepository<T>` (le conteneur n'a pas de `DbContext` à fournir). Résolu en laissant le repository choisir, parmi les contextes enregistrés, celui dont le modèle contient l'entité.
