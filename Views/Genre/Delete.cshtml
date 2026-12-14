@@ -1,0 +1,37 @@
+@model ASPCoreFirstApp.Models.Genre
+
+@{
+    ViewData["Title"] = "Supprimer le genre";
+    var canDelete = (bool)ViewBag.CanDelete;
+}
+
+<h1>Supprimer le genre</h1>
+
+@if (TempData["Error"] is string error)
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (canDelete)
+{
+    <h3>Voulez-vous vraiment supprimer ce genre ?</h3>
+}
+else
+{
+    <div class="alert alert-warning">Ce genre contient des films : il ne peut pas être supprimé.</div>
+}
+
+<dl class="row">
+    <dt class="col-sm-2">ID</dt>
+    <dd class="col-sm-10">@Model.Id</dd>
+    <dt class="col-sm-2">Nom</dt>
+    <dd class="col-sm-10">@Model.Name</dd>
+</dl>
+
+<form asp-action="DeleteConfirmed" asp-route-id="@Model.Id" method="post">
+    @if (canDelete)
+    {
+        <button type="submit" class="btn btn-danger">Supprimer</button>
+    }
+    <a asp-action="Index" class="btn btn-link">@(canDelete ? "Annuler" : "Retour")</a>
+</form>

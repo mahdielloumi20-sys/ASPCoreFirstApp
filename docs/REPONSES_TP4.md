@@ -293,6 +293,19 @@ Le lien « Utilisateurs » du menu n'apparaît que pour l'administrateur (`User.
 | Admin | 200, e-mails et villes affichés |
 
 
+## II.4 – Édition et suppression de `Genre` (réservées à l'Admin)
+
+`GenreController.Edit` et `Delete` (`[Authorize(Roles = AppRoles.Admin)]`), via `IGenreService`.
+La suppression utilise `CanDeleteGenreAsync` (requête n°8) : on refuse avec un message métier si le genre contient des films.
+Deux protections complémentaires : 1) la vérification du service ; 2) la clé étrangère `Restrict` de la base, dont l'exception `DbUpdateException` est interceptée et convertie en le même message (cas d'un film ajouté entre la vérification et la suppression).
+
+| Test | Résultat |
+|---|---|
+| Supprimer un genre vide | Genre supprimé, message de succès |
+| Supprimer un genre qui contient des films (page de confirmation) | Avertissement, bouton « Supprimer » absent |
+| Forcer le POST sur un genre qui contient des films | Refusé : « Ce genre contient des films... », aucune ligne supprimée |
+| Anonyme / client sur `/Genre/Edit/<id>` | 302 → Login / 302 → AccessDenied |
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : `InvalidOperationException` à la résolution de `GenericRepository<T>` (le conteneur n'a pas de `DbContext` à fournir). Résolu en laissant le repository choisir, parmi les contextes enregistrés, celui dont le modèle contient l'entité.
