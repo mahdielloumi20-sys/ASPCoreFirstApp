@@ -26,6 +26,10 @@ public class AccountService : IAccountService
         Customer? customer = null;
         try
         {
+            var roleResult = await _users.AddToRoleAsync(user, AppRoles.Customer);
+            if (!roleResult.Succeeded)
+                throw new InvalidOperationException("Attribution du rôle impossible : "
+                    + string.Join("; ", roleResult.Errors.Select(e => e.Description)));
             customer = await _customers.CreateForUserAsync(user.Email ?? user.UserName!, user.Email);
             user.CustomerId = customer.Id;
             var update = await _users.UpdateAsync(user);
