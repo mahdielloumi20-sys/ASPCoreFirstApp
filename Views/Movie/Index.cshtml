@@ -48,7 +48,7 @@
                         |
                         @if (movie.IsAvailable)
                             {
-                            <a asp-controller="Rental" asp-action="Create" asp-route-movieId="@movie.Id">Louer</a>
+                            <a asp-action="Details" asp-route-id="@movie.Id">Louer</a>
                             }
                         else
                         {   

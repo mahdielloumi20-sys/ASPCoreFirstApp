@@ -99,4 +99,9 @@ public class AccountService : IAccountService
                        .OrderBy(u => u.Email)
                        .Select(u => new UserListItemVm { Email = u.Email ?? "", City = u.City })
                        .ToListAsync();
+    public async Task<int?> GetCustomerIdAsync(string userId)
+    {
+        var user = await _users.FindByIdAsync(userId);
+        return user?.CustomerId;
+    }
 }

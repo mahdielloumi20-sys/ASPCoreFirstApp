@@ -5,7 +5,8 @@ namespace ASPCoreFirstApp.Services;
 
 public interface IRentalService
 {
-    Task<RentalResult> RentAsync(int movieId, int customerId);
+    Task<RentalResult> RentAsync(int movieId, string userId);
+    Task<IReadOnlyList<RentalHistoryItemVm>> GetMyRentalsAsync(string userId);
 
     // 9. Les n dernières locations d'un client
     Task<IReadOnlyList<Rental>> GetLastRentalsAsync(int customerId, int n);

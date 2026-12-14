@@ -1,59 +1,52 @@
+using ASPCoreFirstApp.Models;
 using ASPCoreFirstApp.Services;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 
 namespace ASPCoreFirstApp.Controllers;
 
 [Authorize]
 public class RentalController : Controller
 {
-    private readonly IMovieService _movies;
-    private readonly ICustomerService _customers;
     private readonly IRentalService _rentals;
+    private readonly UserManager<ApplicationUser> _userManager;
 
-    public RentalController(IMovieService movies, ICustomerService customers, IRentalService rentals)
+    public RentalController(IRentalService rentals, UserManager<ApplicationUser> userManager)
     {
-        _movies = movies;
-        _customers = customers;
         _rentals = rentals;
+        _userManager = userManager;
     }
 
-    // GET: /Rental/Create?movieId=1
-    public async Task<IActionResult> Create(int movieId)
+    // GET: /Rental/MesLocations
+    public async Task<IActionResult> MesLocations()
     {
-        var movie = await _movies.GetByIdAsync(movieId);
-        if (movie is null)
-            return NotFound();
+        var userId = _userManager.GetUserId(User);
+        if (userId is null)
+            return Challenge();
 
-        await LoadCustomersAsync();
-        return View(movie);
+        return View(await _rentals.GetMyRentalsAsync(userId));
     }
 
-    // POST: /Rental/Create?movieId=1
-    [HttpPost]
+    // POST: /Rental/Louer/5
+    [HttpPost("Rental/Louer/{movieId:int}")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(int movieId, int customerId)
+    public async Task<IActionResult> Louer(int movieId)
     {
-        var movie = await _movies.GetByIdAsync(movieId);
-        if (movie is null)
-            return NotFound();
+        // L'identité vient de la session (cookie), jamais du formulaire
+        var userId = _userManager.GetUserId(User);
+        if (userId is null)
+            return Challenge();
 
-        var result = await _rentals.RentAsync(movieId, customerId);
+        var result = await _rentals.RentAsync(movieId, userId);
 
         if (!result.Success)
         {
-            ModelState.AddModelError(string.Empty, result.Error ?? "La location a échoué.");
-            await LoadCustomersAsync(customerId);
-            return View(movie);
+            TempData["Error"] = result.Error;
+            return RedirectToAction("Details", "Movie", new { id = movieId });
         }
 
-        return RedirectToAction("Index", "Movie");
-    }
-
-    private async Task LoadCustomersAsync(int? selectedId = null)
-    {
-        var customers = await _customers.GetAllAsync();
-        ViewBag.Customers = new SelectList(customers, "Id", "Name", selectedId);
+        TempData["Success"] = "Film loué avec succès.";
+        return RedirectToAction(nameof(MesLocations));
     }
 }

@@ -12,19 +12,13 @@ namespace AspCoreFirstApp2526.Controllers
     {
         private readonly IMovieService _movies;
         private readonly IGenreService _genres;
-        private readonly ICustomerService _customersService;
         private readonly IReviewService _reviews;
-        private readonly IRentalService _rentalService;
 
-        public MovieController(IMovieService movies, IGenreService genres,
-                               ICustomerService customersService, IReviewService reviews,
-                               IRentalService rentalService)
+        public MovieController(IMovieService movies, IGenreService genres, IReviewService reviews)
         {
             _movies = movies;
             _genres = genres;
-            _customersService = customersService;
             _reviews = reviews;
-            _rentalService = rentalService;
         }
         [AllowAnonymous]
         [HttpGet("")]
@@ -112,6 +106,7 @@ namespace AspCoreFirstApp2526.Controllers
         }
 
         // GET: /Movie/Details/2
+        [AllowAnonymous]
         [HttpGet("Details/{id:int}")]
         public async Task<IActionResult> Details(int id)
         {
@@ -121,9 +116,6 @@ namespace AspCoreFirstApp2526.Controllers
 
             var summary = await _reviews.GetSummaryAsync(id);
 
-            var customers = await _customersService.GetAllAsync();
-            ViewBag.Customers = new SelectList(customers, "Id", "Name");
-
             var vm = new MovieDetailsViewModel
             {
                 Movie = movie,
@@ -132,25 +124,6 @@ namespace AspCoreFirstApp2526.Controllers
             };
             return View(vm);
         }
-
-        // POST: /Movie/Rent/2
-        [Authorize]
-        [HttpPost("Rent/{id:int}")]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Rent(int id, int customerId)
-        {
-            var result = await _rentalService.RentAsync(id, customerId);
-
-            if (!result.Success)
-            {
-                TempData["Error"] = result.Error;
-                return RedirectToAction(nameof(Details), new { id });
-            }
-
-            TempData["Success"] = "Film loué avec succès.";
-            return RedirectToAction(nameof(Index));
-        }
-
         // POST: /Movie/AddReview/2
         [HttpPost("AddReview/{id:int}")]
         [ValidateAntiForgeryToken]

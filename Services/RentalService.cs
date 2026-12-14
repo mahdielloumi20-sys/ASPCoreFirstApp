@@ -1,4 +1,3 @@
-using ASPCoreFirstApp.Data;
 using ASPCoreFirstApp.Models;
 using Microsoft.EntityFrameworkCore;
 using ASPCoreFirstApp.Repositories;
@@ -8,57 +7,67 @@ namespace ASPCoreFirstApp.Services;
 
 public class RentalService : IRentalService
 {
-        private readonly ApplicationDbContext _catalog;
-    private readonly RentalDbContext _rental;
-    private readonly IGenericRepository<Rental> _rentalRepo;
+            private readonly IGenericRepository<Rental> _rentalRepo;
     private readonly IGenericRepository<Customer> _customerRepo;
     private readonly IMovieRepository _movieRepo;
+    private readonly IUnitOfWork _uow;
+    private readonly IAccountService _accounts;
+    private readonly ILogger<RentalService> _logger;
 
-    public RentalService(ApplicationDbContext catalog, RentalDbContext rental,
-                         IGenericRepository<Rental> rentalRepo,
+    public RentalService(IGenericRepository<Rental> rentalRepo,
                          IGenericRepository<Customer> customerRepo,
-                         IMovieRepository movieRepo)
+                         IMovieRepository movieRepo,
+                         IUnitOfWork uow,
+                         IAccountService accounts,
+                         ILogger<RentalService> logger)
     {
-        _catalog = catalog;
-        _rental = rental;
         _rentalRepo = rentalRepo;
         _customerRepo = customerRepo;
         _movieRepo = movieRepo;
+        _uow = uow;
+        _accounts = accounts;
+        _logger = logger;
     }
-    public async Task<RentalResult> RentAsync(int movieId, int customerId)
+        public async Task<RentalResult> RentAsync(int movieId, string userId)
     {
-        // Le film est chargé AVEC suivi (pas d'AsNoTracking) : on va le modifier.
-        var movie = await _catalog.Movies.FirstOrDefaultAsync(m => m.Id == movieId);
+        var movie = await _movieRepo.GetByIdAsync(movieId);
         if (movie is null)
             return RentalResult.Fail("Film introuvable.");
 
         if (!movie.IsAvailable)
             return RentalResult.Fail("Ce film est déjà loué.");
 
-        if (!await _rental.Customers.AnyAsync(c => c.Id == customerId))
-            return RentalResult.Fail("Client introuvable.");
+        int customerId;
+        try
+        {
+            customerId = await _accounts.EnsureCustomerAsync(userId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Location : client introuvable ou non créable pour l'utilisateur {UserId}.", userId);
+            return RentalResult.Fail("Votre compte client est indisponible, veuillez réessayer plus tard.");
+        }
 
-        // Écriture 1 (base du catalogue) : réserver le film.
         movie.IsAvailable = false;
-        await _catalog.SaveChangesAsync();
+        await _uow.SaveCatalogAsync();
 
         try
         {
-            // Écriture 2 (base de location) : créer la location.
-            _rental.Rentals.Add(new Rental { MovieId = movieId, CustomerId = customerId });
-            await _rental.SaveChangesAsync();
+            await _rentalRepo.AddAsync(new Rental { MovieId = movieId, CustomerId = customerId });
+            await _uow.SaveRentalAsync();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Compensation : annuler l'écriture 1.
+            _logger.LogError(ex, "Location du film {MovieId} : échec de l'écriture, compensation.", movieId);
+
+            // Compensation : remettre le film à disposition
             movie.IsAvailable = true;
-            await _catalog.SaveChangesAsync();
+            await _uow.SaveCatalogAsync();
             return RentalResult.Fail("La location a échoué : le film a été remis à disposition.");
         }
 
         return RentalResult.Ok();
     }
-
     public async Task<IReadOnlyList<Rental>> GetLastRentalsAsync(int customerId, int n)
     {
         n = Math.Clamp(n, 1, 100);
@@ -199,5 +208,13 @@ public class RentalService : IRentalService
             });
         }
         return result;
+    }
+    public async Task<IReadOnlyList<RentalHistoryItemVm>> GetMyRentalsAsync(string userId)
+    {
+        var customerId = await _accounts.GetCustomerIdAsync(userId);
+        if (customerId is null)
+            return [];
+
+        return await GetRentalHistoryAsync(customerId.Value);
     }
 }

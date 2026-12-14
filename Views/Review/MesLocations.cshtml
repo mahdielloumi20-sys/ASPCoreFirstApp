@@ -1,0 +1,34 @@
+@model IEnumerable<ASPCoreFirstApp.Models.VM.RentalHistoryItemVm>
+
+@{
+    ViewData["Title"] = "Mes locations";
+}
+
+<h2>Mes locations</h2>
+
+@if (TempData["Success"] is string ok)
+{
+    <div class="alert alert-success">@ok</div>
+}
+
+@if (!Model.Any())
+{
+    <p class="text-muted">Vous n'avez encore loué aucun film.</p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr><th>Film</th><th>Date de location</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var r in Model)
+            {
+                <tr>
+                    <td>@r.MovieTitle</td>
+                    <td>@r.RentedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

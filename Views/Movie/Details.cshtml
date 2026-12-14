@@ -22,6 +22,7 @@
     {
         <div class="alert alert-danger">@error</div>
     }
+
     @if (TempData["Success"] is string ok)
     {
         <div class="alert alert-success">@ok</div>
@@ -35,11 +36,19 @@
 
             @if (Model.Movie.IsAvailable)
             {
-                <form asp-action="Rent" asp-route-id="@Model.Movie.Id" method="post" class="mt-3">
-                    <select name="customerId" class="form-select mb-2"
-                            asp-items="@((SelectList)ViewBag.Customers)"></select>
-                    <button type="submit" class="btn btn-primary btn-sm">Louer</button>
-                </form>
+                if (User.Identity?.IsAuthenticated == true)
+                {
+                    <form asp-controller="Rental" asp-action="Louer" asp-route-movieId="@Model.Movie.Id" method="post" class="mt-3">
+                        <button type="submit" class="btn btn-primary btn-sm">Louer</button>
+                    </form>
+                }
+                else
+                {
+                    <p class="mt-3">
+                        <a asp-area="Identity" asp-page="/Account/Login" asp-route-returnUrl="@Context.Request.Path">Connectez-vous</a>
+                        pour louer ce film.
+                    </p>
+                }
             }
             else
             {
@@ -74,7 +83,7 @@
             </div>
         }
 
-                <h3 style="font-size:1.1rem" class="mt-4">Donner un avis</h3>
+        <h3 style="font-size:1.1rem" class="mt-4">Donner un avis</h3>
         <form asp-action="AddReview" asp-route-id="@Model.Movie.Id" method="post">
             <div class="mb-2">
                 <label for="rating" class="form-label">Note</label>
