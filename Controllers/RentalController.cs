@@ -1,9 +1,11 @@
 using ASPCoreFirstApp.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Authorization;
 
 namespace ASPCoreFirstApp.Controllers;
 
+[Authorize]
 public class RentalController : Controller
 {
     private readonly IMovieService _movies;

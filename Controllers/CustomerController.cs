@@ -2,9 +2,11 @@ using ASPCoreFirstApp.Models;
 using ASPCoreFirstApp.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Authorization;
 
 namespace ASPCoreFirstApp.Controllers;
 
+[Authorize(Roles = AppRoles.Admin)]
 public class CustomerController : Controller
 {
     private readonly ICustomerService _customers;

@@ -3,6 +3,7 @@ using ASPCoreFirstApp.Models.VM;
 using ASPCoreFirstApp.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Authorization;
 
 namespace AspCoreFirstApp2526.Controllers
 {
@@ -25,7 +26,7 @@ namespace AspCoreFirstApp2526.Controllers
             _reviews = reviews;
             _rentalService = rentalService;
         }
-
+        [AllowAnonymous]
         [HttpGet("")]
         [HttpGet("Index")]
         public async Task<IActionResult> Index(string? sortOrder, int page = 1, int pageSize = 5)
@@ -40,6 +41,7 @@ namespace AspCoreFirstApp2526.Controllers
         }
 
         // GET: /Movie/Edit/5
+        [Authorize(Roles = AppRoles.Admin)]
         [HttpGet("Edit/{id:int}")]
         public async Task<IActionResult> Edit(int id)
         {
@@ -52,6 +54,7 @@ namespace AspCoreFirstApp2526.Controllers
         }
 
         // POST: /Movie/Edit/5
+        [Authorize(Roles = AppRoles.Admin)]
         [HttpPost("Edit/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, [Bind("Name,GenreId")] Movie movie)
@@ -96,6 +99,7 @@ namespace AspCoreFirstApp2526.Controllers
         }
 
         // GET: /Movie/CustomerDetails/2
+        [AllowAnonymous]
         [HttpGet("CustomerDetails/{id:int}")]
         public IActionResult CustomerDetails(int id)
         {
@@ -130,6 +134,7 @@ namespace AspCoreFirstApp2526.Controllers
         }
 
         // POST: /Movie/Rent/2
+        [Authorize]
         [HttpPost("Rent/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Rent(int id, int customerId)
@@ -167,6 +172,7 @@ namespace AspCoreFirstApp2526.Controllers
         }
 
         // GET: /Movie/Create
+        [Authorize(Roles = AppRoles.Admin)]
         [HttpGet("Create")]
         public async Task<IActionResult> Create()
         {
@@ -175,6 +181,7 @@ namespace AspCoreFirstApp2526.Controllers
         }
 
         // POST: /Movie/Create
+        [Authorize(Roles = AppRoles.Admin)]
         [HttpPost("Create")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("Name,GenreId")] Movie movie)
@@ -196,6 +203,7 @@ namespace AspCoreFirstApp2526.Controllers
         }
 
         // GET: /Movie/Delete/5
+        [Authorize(Roles = AppRoles.Admin)]
         [HttpGet("Delete/{id:int}")]
         public async Task<IActionResult> Delete(int id)
         {
@@ -207,6 +215,7 @@ namespace AspCoreFirstApp2526.Controllers
         }
 
         // POST: /Movie/Delete/5
+        [Authorize(Roles = AppRoles.Admin)]
         [HttpPost("Delete/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)

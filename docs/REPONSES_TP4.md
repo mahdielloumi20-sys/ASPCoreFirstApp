@@ -251,6 +251,35 @@ dotnet user-secrets set "SeedAdmin:Password" "<mot de passe>"
 Un secret commité une fois reste lisible dans l'historique Git même après suppression : il faut alors le changer.
 
 
+## II.4 – Règles d'autorisation appliquées
+
+| Ressource | Règle | Mise en œuvre |
+|---|---|---|
+| Liste et détails des films | Anonyme | `[AllowAnonymous]` sur `Index` et `Details` |
+| Création, édition, suppression de Movie / Genre | Rôle Admin | `[Authorize(Roles = AppRoles.Admin)]` |
+| Louer un film | Utilisateur authentifié | `[Authorize]` |
+| Liste des clients (adaptation) | Rôle Admin | `[Authorize(Roles = AppRoles.Admin)]` : la liste expose les e-mails de tous les clients |
+
+**Tests** (statut HTTP observé, redirections non suivies) :
+
+| URL | Anonyme | Client (`ok3@…`) | Admin |
+|---|---|---|---|
+| `/Movie`, `/Movie/Details/1` | 200 | 200 | 200 |
+| `/Movie/Create` | 302 → `/Identity/Account/Login?ReturnUrl=%2FMovie%2FCreate` | 302 → `/Identity/Account/AccessDenied?ReturnUrl=%2FMovie%2FCreate` | 200 |
+| `/Genre/Create` | 302 → Login | 302 → AccessDenied | 200 |
+| `/Customer` | 302 → Login | 302 → AccessDenied | 200 |
+| `/Rental/Create?movieId=1` | 302 → Login | 200 | 200 |
+
+## Q9. Anonyme et connecté sans le bon rôle sur une action `[Authorize(Roles = "Admin")]`
+
+| Cas | Ce qui se passe | Réponse HTTP observée |
+|---|---|---|
+| **Non connecté** | L'autorisation échoue car l'utilisateur est inconnu : c'est un *challenge* (équivalent d'un **401 Unauthorized**) | **302 Found** vers `/Identity/Account/Login?ReturnUrl=...` |
+| **Connecté sans le rôle** | L'utilisateur est connu mais n'a pas le droit : c'est un *forbid* (équivalent d'un **403 Forbidden**) | **302 Found** vers `/Identity/Account/AccessDenied?ReturnUrl=...` (puis 200 sur la page d'accès refusé) |
+
+**Pourquoi des redirections et pas 401 / 403** : le schéma d'authentification par cookie d'Identity est conçu pour des pages web. Il convertit le 401 en redirection vers la page de connexion et le 403 en redirection vers la page d'accès refusé. Une API à jeton (JWT) renverrait directement 401 et 403.
+**Différence utile** : l'anonyme peut se connecter et réessayer (la page de connexion a du sens) ; le client déjà connecté n'a aucun intérêt à se reconnecter, il reçoit un message d'accès refusé.
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : `InvalidOperationException` à la résolution de `GenericRepository<T>` (le conteneur n'a pas de `DbContext` à fournir). Résolu en laissant le repository choisir, parmi les contextes enregistrés, celui dont le modèle contient l'entité.
