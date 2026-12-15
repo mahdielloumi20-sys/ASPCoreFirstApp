@@ -73,6 +73,12 @@ namespace ASPCoreFirstApp.Migrations.Catalog
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
                     b.HasKey("Id");
 
                     b.HasIndex("GenreId");
@@ -85,21 +91,24 @@ namespace ASPCoreFirstApp.Migrations.Catalog
                             Id = 1,
                             GenreId = new Guid("3f2b8c4e-5a1d-4e7b-9c60-1d2e3f4a5b6c"),
                             IsAvailable = true,
-                            Name = "Inception"
+                            Name = "Inception",
+                            RowVersion = new byte[0]
                         },
                         new
                         {
                             Id = 2,
                             GenreId = new Guid("84ca0bcd-082c-49cb-aa77-ea2f1f5f8285"),
                             IsAvailable = true,
-                            Name = "Gladiator"
+                            Name = "Gladiator",
+                            RowVersion = new byte[0]
                         },
                         new
                         {
                             Id = 3,
                             GenreId = new Guid("3f2b8c4e-5a1d-4e7b-9c60-1d2e3f4a5b6c"),
                             IsAvailable = true,
-                            Name = "Interstellar"
+                            Name = "Interstellar",
+                            RowVersion = new byte[0]
                         });
                 });
 

@@ -306,6 +306,37 @@ Deux protections complémentaires : 1) la vérification du service ; 2) la clé 
 | Forcer le POST sur un genre qui contient des films | Refusé : « Ce genre contient des films... », aucune ligne supprimée |
 | Anonyme / client sur `/Genre/Edit/<id>` | 302 → Login / 302 → AccessDenied |
 
+
+## Q10. Deux clients louent le même film en même temps
+
+**Scénario** (reproduit en élargissant la fenêtre avec un `Task.Delay(8 s)` temporaire entre la lecture et l'écriture)
+
+| Instant | Client A | Client B | `Movies.IsAvailable` |
+|---|---|---|---|
+| T1 | lit le film : disponible | | true |
+| T2 | | lit le film : disponible | true |
+| T3 | `UPDATE ... SET IsAvailable = 0 WHERE Id = <id>` (1 ligne) | | false |
+| T4 | crée sa location | | false |
+| T5 | | `UPDATE ... WHERE Id = <id>` (1 ligne, **aucune erreur**) | false |
+| T6 | | crée sa location | false |
+
+**Observé** : les deux utilisateurs ont reçu « Film loué avec succès » ; `rental.Rentals` contient **deux lignes** pour le même `MovieId` (CustomerId `<…>` et `<…>`).
+**Cause** : défaut « vérifier puis agir » (*check-then-act*, race condition). La condition du `UPDATE` ne porte que sur `Id` ; aucune contrainte de la base n'est violée (pas d'unicité possible sur `Rentals.MovieId` : le film est dans une autre base).
+
+**Protection : concurrence optimiste avec `RowVersion`** (`[Timestamp] public byte[] RowVersion` sur `Movie`, migration `AddRowVersionToMovie`).
+Le `UPDATE` devient :
+
+```sql
+UPDATE [Movies] SET [IsAvailable] = @p0 OUTPUT INSERTED.[RowVersion]
+WHERE [Id] = @p1 AND [RowVersion] = @p2;
+```
+
+**Comportement attendu quand `DbUpdateConcurrencyException` est levée** : la version lue par le second client n'est plus celle de la base, donc **0 ligne** est modifiée et EF lève l'exception. `RentalService` l'intercepte, **ne crée aucune location**, journalise un avertissement et renvoie « Ce film vient d'être loué par un autre client. ». L'utilisateur retombe sur la page du film, qui s'affiche « Indisponible ». Observé : une seule location dans `rental.Rentals`.
+
+**Alternatives** : `[ConcurrencyCheck]` sur `IsAvailable` (même principe, mais détecte seulement ce champ) ; concurrence pessimiste (verrou de ligne, au risque d'attentes et d'interblocages) ; un nouvel essai (recharger le film, revérifier `IsAvailable`, ce qui aboutit ici au même message) ; un `lock` C# est sans effet dès que plusieurs instances de l'application tournent.
+
+**Limite** : la protection couvre l'écriture dans le catalogue ; la location dans l'autre base reste une écriture séparée, compensée (étape précédente) en cas d'échec.
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : `InvalidOperationException` à la résolution de `GenericRepository<T>` (le conteneur n'a pas de `DbContext` à fournir). Résolu en laissant le repository choisir, parmi les contextes enregistrés, celui dont le modèle contient l'entité.

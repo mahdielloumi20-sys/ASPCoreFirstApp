@@ -33,7 +33,6 @@ public class RentalController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Louer(int movieId)
     {
-        // L'identité vient de la session (cookie), jamais du formulaire
         var userId = _userManager.GetUserId(User);
         if (userId is null)
             return Challenge();
