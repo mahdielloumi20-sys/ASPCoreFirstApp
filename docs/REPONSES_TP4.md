@@ -359,6 +359,21 @@ WHERE [Id] = @p1 AND [RowVersion] = @p2;
 
 **Défenses complémentaires** (non suffisantes seules) : des identifiants non devinables (`Guid`) rendent l'énumération impraticable mais pas l'accès si l'identifiant fuit ; masquer le lien dans l'interface ne protège rien.
 
+## III. Scénario complet
+
+Base remise à zéro avant le déroulé (aucune location, tous les films disponibles). Comptes : `scenario@example.com` (client créé à la ligne 3) et `admin@cinema.local` (seed, mot de passe dans les User Secrets).
+
+| N° | Scénario | Résultat attendu | Résultat observé | Preuve |
+|---|---|---|---|---|
+| 1 | Anonyme ouvre le catalogue | Liste affichée, pas de lien « Mes locations » | Conforme : HTTP 200, aucun « Mes locations » dans le menu | ![](captures/III_1_catalogue_anonyme.png) |
+| 2 | Anonyme tente `/Rental/MesLocations` | Redirection vers la connexion | Conforme : `302` vers `/Identity/Account/Login?ReturnUrl=%2FRental%2FMesLocations` | ![](captures/III_2_meslocations_anonyme.png) |
+| 3 | Inscription avec ville | Utilisateur + client créés | Conforme : ville `Tunis`, rôle `Customer`, `CustomerId` renseigné, client Standard créé | ![](captures/III_3_inscription.png) ![](captures/III_3_base.png) |
+| 4 | Client loue un film disponible | Location créée, film indisponible | Conforme : une ligne dans `Rentals`, `IsAvailable = 0` | ![](captures/III_4_location.png) ![](captures/III_4_base.png) |
+| 5 | Même client loue le même film | Refus avec message métier | Conforme : « Ce film est déjà loué. », toujours une seule location | ![](captures/III_5_refus.png) |
+| 6 | Client tente `Genre/Create` | Accès refusé | Conforme : `302` vers `/Identity/Account/AccessDenied` | ![](captures/III_6_acces_refuse.png) |
+| 7 | Admin crée un genre | Succès | Conforme : genre « Policier » créé et listé | ![](captures/III_7_genre_cree.png) |
+| 8 | Admin ouvre la liste des utilisateurs | E-mails et villes affichés | Conforme : tous les comptes avec e-mail et ville | ![](captures/III_8_utilisateurs.png) |
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : `InvalidOperationException` à la résolution de `GenericRepository<T>` (le conteneur n'a pas de `DbContext` à fournir). Résolu en laissant le repository choisir, parmi les contextes enregistrés, celui dont le modèle contient l'entité.
