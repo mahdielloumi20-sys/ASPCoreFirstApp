@@ -48,4 +48,18 @@ public class RentalController : Controller
         TempData["Success"] = "Film loué avec succès.";
         return RedirectToAction(nameof(MesLocations));
     }
+    // GET: /Rental/Details/5
+    public async Task<IActionResult> Details(int id)
+    {
+        // L'identité vient de la session, jamais de l'URL
+        var userId = _userManager.GetUserId(User);
+        if (userId is null)
+            return Challenge();
+
+        var details = await _rentals.GetRentalDetailsAsync(id, userId);
+        if (details is null)
+            return NotFound();      
+
+        return View(details);
+    }
 }

@@ -49,7 +49,15 @@ public class RentalService : IRentalService
         }
 
         movie.IsAvailable = false;
-        await _uow.SaveCatalogAsync();
+        try
+        {
+            await _uow.SaveCatalogAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _logger.LogWarning("Location du film {MovieId} : conflit de concurrence (déjà loué).", movieId);
+            return RentalResult.Fail("Ce film vient d'être loué par un autre client.");
+        }
 
         try
         {
@@ -216,5 +224,33 @@ public class RentalService : IRentalService
             return [];
 
         return await GetRentalHistoryAsync(customerId.Value);
+    }
+    public async Task<RentalDetailsVm?> GetRentalDetailsAsync(int rentalId, string userId)
+    {
+        var customerId = await _accounts.GetCustomerIdAsync(userId);
+        if (customerId is null)
+            return null;   
+
+        var ownerId = customerId.Value;
+        var rental = await _rentalRepo.Query()
+                                      .Include(r => r.Customer)
+                                      .FirstOrDefaultAsync(r => r.Id == rentalId && r.CustomerId == ownerId);
+        if (rental is null)
+            return null;
+
+        var title = await _movieRepo.Query()
+                                    .Where(m => m.Id == rental.MovieId)
+                                    .Select(m => m.Name)
+                                    .FirstOrDefaultAsync();
+
+        return new RentalDetailsVm
+        {
+            RentalId = rental.Id,
+            MovieId = rental.MovieId,
+            MovieTitle = title ?? "(film supprimé)",
+            CustomerName = rental.Customer?.Name ?? "",
+            CustomerEmail = rental.Customer?.Email,
+            RentedAt = rental.RentedAt
+        };
     }
 }

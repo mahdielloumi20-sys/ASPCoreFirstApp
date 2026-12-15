@@ -25,4 +25,6 @@ public interface IRentalService
 
     // Démonstration pédagogique du N+1 
     Task<IReadOnlyList<RentalHistoryItemVm>> GetRentalHistoryNPlusOneAsync(int customerId);
+    // Q11 : la location n'est renvoyée que si elle appartient à l'utilisateur
+    Task<RentalDetailsVm?> GetRentalDetailsAsync(int rentalId, string userId);
 }

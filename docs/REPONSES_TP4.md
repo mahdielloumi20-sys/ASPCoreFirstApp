@@ -337,6 +337,28 @@ WHERE [Id] = @p1 AND [RowVersion] = @p2;
 
 **Limite** : la protection couvre l'écriture dans le catalogue ; la location dans l'autre base reste une écriture séparée, compensée (étape précédente) en cas d'échec.
 
+
+## Q11. Détail d'une location : lecture de la location d'un autre client
+
+**Action ajoutée** : `GET /Rental/Details/{id}` (`[Authorize]`), qui affiche film, client (nom, e-mail) et date.
+
+**Version vulnérable** : `GetRentalDetailsAsync(int rentalId)` renvoyait la location correspondant à l'identifiant, sans regarder à qui elle appartient.
+
+**Attaque** : connecté en `ok3@example.com`, j'ai remplacé dans l'URL l'identifiant de ma location (`/Rental/Details/<A>`) par celui de l'administrateur (`/Rental/Details/<B>`). La page s'est affichée avec le film, le nom et l'**adresse e-mail** de l'administrateur. Les identifiants étant des entiers consécutifs, un attaquant peut les parcourir pour aspirer toutes les locations. (capture : `docs/captures/Q11_idor.png`)
+
+**Cause** : `[Authorize]` ne dit que « l'utilisateur est connecté », pas « cet objet lui appartient ». L'identifiant de l'URL est une entrée modifiable.
+
+**Nom de la vulnérabilité** : **IDOR** (*Insecure Direct Object Reference*), catégorie **Broken Access Control** (OWASP Top 10, A01). Élévation de privilèges **horizontale** : accès aux données d'un autre utilisateur de même niveau.
+
+**Correction** : `GetRentalDetailsAsync(int rentalId, string userId)` (`RentalService`) :
+1. le `CustomerId` du compte est lu côté serveur (identité de la session, jamais de l'URL) ;
+2. le contrôle de propriété est **dans la requête** : `WHERE Id = @rentalId AND CustomerId = @ownerId` ; la ligne d'un autre n'est même pas lue ;
+3. l'absence de résultat donne **404**, identique pour « n'existe pas » et « appartient à un autre » : aucune information sur l'existence des identifiants n'est divulguée (un 403 permettrait de les énumérer).
+
+**Vérifié** : `ok3` sur sa propre location → 200 ; `ok3` sur celle de l'admin → 404, identique à un identifiant inexistant ; idem dans l'autre sens ; anonyme → 302 vers la connexion.
+
+**Défenses complémentaires** (non suffisantes seules) : des identifiants non devinables (`Guid`) rendent l'énumération impraticable mais pas l'accès si l'identifiant fuit ; masquer le lien dans l'interface ne protège rien.
+
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
 - **Q1** : `InvalidOperationException` à la résolution de `GenericRepository<T>` (le conteneur n'a pas de `DbContext` à fournir). Résolu en laissant le repository choisir, parmi les contextes enregistrés, celui dont le modèle contient l'entité.
