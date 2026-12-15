@@ -1,5 +1,15 @@
 # TP4 – Réponses aux questions
 
+## Sommaire
+
+- [I.1 Règle de dépendance](#i1--règle-de-dépendance-controller--service--repository--dbcontext)
+- [Q1 Résolution du repository](#q1-invalidoperationexception-à-la-résolution-du-repository) · [Q2 SaveChanges](#q2-où-appeler-savechangesasync-) · [Q3 IReviewRepository](#q3-pourquoi-ireviewrepository-nhérite-pas-digenericrepositoryt)
+- [I.4 SQL de la requête n°4](#i4--requête-n4--sql-généré-toquerystring) · [Q4 Deux contextes](#q4-historique-des-locations-à-travers-deux-contextes) · [Q5 Singleton](#q5-movieservice-enregistré-en-singleton--captive-dependency)
+- [Q6 Emplacement d'Identity](#q6-où-placer-identity-) · [II.1 Migration](#ii1--migration-didentity) · [Q7 Ordre des middlewares](#q7-inversion-de-useauthentication-et-useauthorization)
+- [Q8 Inscription sur deux bases](#q8-inscription--écritures-dans-deux-bases) · [II.3 Rôles et administrateur](#ii3--rôles-et-compte-administrateur-au-démarrage)
+- [II.4 Autorisation et Q9](#ii4--règles-dautorisation-appliquées) · [Q10 Concurrence](#q10-deux-clients-louent-le-même-film-en-même-temps) · [Q11 IDOR](#q11-détail-dune-location--lecture-de-la-location-dun-autre-client)
+- [III Scénario](#iii-scénario-complet) · [Ce qui n'a pas marché](#ce-qui-na-pas-marché-et-comment-je-lai-résolu)
+
 > Remarque : `ApplicationDbContext` est le contexte du catalogue (le `CatalogDbContext` du sujet).
 
 ## I.1 – Règle de dépendance : Controller → Service → Repository → DbContext
@@ -376,9 +386,12 @@ Base remise à zéro avant le déroulé (aucune location, tous les films disponi
 
 ## Ce qui n'a pas marché et comment je l'ai résolu
 
-- **Q1** : `InvalidOperationException` à la résolution de `GenericRepository<T>` (le conteneur n'a pas de `DbContext` à fournir). Résolu en laissant le repository choisir, parmi les contextes enregistrés, celui dont le modèle contient l'entité.
-- **Démarrage impossible après le refactor des contrôleurs** : `Unable to resolve service for type 'IMovieRepository' while attempting to activate 'MovieService'`. L'enregistrement `AddScoped<IMovieRepository, MovieRepository>()` avait disparu de `Program.cs` lors d'un nettoyage. En mode Development, `ValidateOnBuild` détecte l'oubli dès le démarrage. J'ai rétabli la ligne.
-- **Pages Identity en erreur** : `The default Identity UI layout requires a partial view '_LoginPartial'`. L'interface par défaut d'Identity délègue à l'application l'affichage de l'état de connexion. J'ai créé `Views/Shared/_LoginPartial.cshtml`.
-- **Scaffolding** : `'--userClass' cannot be used to specify a user class when using an existing DbContext`. Avec `-dc`, le générateur déduit la classe d'utilisateur du contexte (`IdentityDbContext<ApplicationUser>`). J'ai relancé sans `--userClass`.
-- **Fichier `.cs` « manquant » dans l'explorateur** : simple regroupement visuel de VS Code (`Register.cshtml.cs` est rangé sous `Register.cshtml`). Vérifié avec `Get-ChildItem`.
-- **Avertissements NuGet** (`NU1901`, `NU1902`, `NU1903`) : alertes de sécurité sur des dépendances. Les deux `NU1901` venaient du package de génération de code, retiré après le scaffolding.
+- **Q1** : `InvalidOperationException` à la résolution de `GenericRepository<T>` (le conteneur n'a pas de `DbContext` à fournir). Résolu en laissant le repository choisir le contexte dont le modèle contient l'entité.
+- **Démarrage impossible après le refactor des contrôleurs** : `Unable to resolve service for type 'IMovieRepository'`. L'enregistrement `AddScoped<IMovieRepository, MovieRepository>()` avait disparu de `Program.cs`. En Development, `ValidateOnBuild` détecte l'oubli dès le démarrage. J'ai rétabli la ligne.
+- **Pages Identity** : `The default Identity UI layout requires a partial view '_LoginPartial'`. Résolu en créant `Views/Shared/_LoginPartial.cshtml`.
+- **Scaffolding** : `'--userClass' cannot be used ... when using an existing DbContext`. Avec `-dc`, le générateur déduit la classe d'utilisateur du contexte. Relancé sans `--userClass`.
+- **Fichier `.cs` « manquant »** : simple regroupement visuel de VS Code (`Register.cshtml.cs` sous `Register.cshtml`). Vérifié avec `Get-ChildItem`.
+- **Vue `MesLocations` introuvable** (`The view 'MesLocations' was not found`) : le fichier n'était pas dans `Views/Rental/`. Recréé au bon emplacement.
+- **Double location (Q10)** : l'expérience a prouvé que le film pouvait être loué deux fois ; corrigé avec `RowVersion`.
+- **Lecture de la location d'un autre client (Q11)** : l'expérience a prouvé la faille IDOR ; corrigée par un contrôle de propriété dans la requête.
+- **Avertissements NuGet** (`NU1901`, `NU1902`, `NU1903`) : alertes de sécurité sur des dépendances (`System.Security.Cryptography.Pkcs`, `Microsoft.AspNetCore.Identity.EntityFrameworkCore`). Les `NU1901` venaient du package de génération de code, retiré après le scaffolding. Les autres sont signalés et restent à mettre à jour vers un correctif de la même série 10.0.x.
