@@ -10,7 +10,6 @@
 - [II.4 Autorisation et Q9](#ii4--règles-dautorisation-appliquées) · [Q10 Concurrence](#q10-deux-clients-louent-le-même-film-en-même-temps) · [Q11 IDOR](#q11-détail-dune-location--lecture-de-la-location-dun-autre-client)
 - [III Scénario](#iii-scénario-complet) · [Ce qui n'a pas marché](#ce-qui-na-pas-marché-et-comment-je-lai-résolu)
 
-
 > Remarque : `ApplicationDbContext` est le contexte du catalogue (le `CatalogDbContext` du sujet).
 
 ## I.1 – Règle de dépendance : Controller → Service → Repository → DbContext
